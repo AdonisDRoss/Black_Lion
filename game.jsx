@@ -6294,7 +6294,7 @@ const CLOTHIER_CELLS = [
 const isClothierCell = (i, j) => CLOTHIER_CELLS.some((c) => c.i === i && c.j === j);
 // what they sell: [name, price, id]. The art and the effects live in the Runner (CLOTHES); this is the shop's list.
 const CLOTHES_MENU = [["LONG FRENCH COAT", 900, "jk_french_long"], ["SHORT FRENCH COAT", 650, "jk_french_short"], ["FUTURE BIKER JACKET", 800, "jk_biker"], ["FUR-COLLAR DUSTER", 700, "jk_duster"],
-  ["SUNSET TEE", 80, "sh_tee"], ["CIRCUIT MESH SHIRT", 220, "sh_mesh"], ["NOIR FEDORA", 160, "ht_fedora"], ["GLOW-BADGE BEANIE", 60, "ht_beanie"], ["VISOR CAP", 240, "ht_visor"]];
+  ["LONG CITY COAT", 750, "jk_mannequin"], ["SUNSET TEE", 80, "sh_tee"], ["CIRCUIT MESH SHIRT", 220, "sh_mesh"], ["NOIR FEDORA", 160, "ht_fedora"], ["GLOW-BADGE BEANIE", 60, "ht_beanie"], ["VISOR CAP", 240, "ht_visor"]];
 
 const SHOP_KEYS = ["ps_counter", "ps_shelf", "ps_display_case", "ps_safe_large",
   "ps_camera_lot", "ps_guitar_rack", "ps_toolbox", "ps_sign", "ps_stool",
@@ -6412,6 +6412,8 @@ function settle563(c) { const L = c && c.blds; if (!Array.isArray(L) || L.length
   for (let pass = 0; pass < 4; pass++) { let ch = false;
     for (let a = 0; a < L.length && !ch; a++) for (let q = a + 1; q < L.length && !ch; q++) { const A = L[a], B = L[q];
       if (SKIP563.test(A.kind || "") || SKIP563.test(B.kind || "") || A.inPrison || B.inPrison || !over563(A, B, -8)) continue;
+      // a reserved store (the clothing and cyber shops) is never the one removed: the other building in the clash goes instead
+      if (A.reserved || B.reserved) { const drop = A.reserved ? B : A; L.splice(L.indexOf(drop), 1); ch = true; n++; break; }
       const lo0 = rank563(A) < rank563(B) ? A : B, rk = rank563(lo0);
       if (rk === 0) { L.splice(L.indexOf(lo0), 1); ch = true; n++; break; }
       if (!ch && rk <= 2 && lo0.kind === "store") { L.splice(L.indexOf(lo0), 1); ch = true; n++; } }
@@ -10469,6 +10471,7 @@ function genBuildings(zone, lx0, ly0, lx1, ly1, rnd, i, j) {
     b.signKey = jew ? "sign_wood" : "sign_pawnshop";
     b.name = cy ? "CHROME & BONE \u00b7 CYBERWARE" : cl ? cl.name : jew ? "ALDRIDGE FINE JEWELRY" : "THIRD ST PAWN";
     if (cl) b.clothier = true;
+    if (cl || cy) b.reserved = true;   // the clothing and cyber shops claim their lot: see settle563
     if (cy) { b.cyber = true; b.doctor = ["doctor_cap", "doctor_grey_bun", "doctor_grey_knot"][Math.max(0, CYBER_CELLS.findIndex((q) => q.i === i && q.j === j)) % 3]; }   // a different doctor in each shop (the sewer clinic has the bald one)
     b.tone = jew ? 0.6 : 0.36;
     out.push(faceDoor(b, lx0, ly0, lx1, ly1, rnd));
@@ -11516,7 +11519,7 @@ ARM_BY_YT.yt_crew_leroy = ARM_SETS.leroy; ARM_BY_YT.yt_crew_viejo = ARM_SETS.pab
 PD_ART.vh_hippy_truck = "assets/vehicles/vh_hippy_truck.png";   // the Happy Hippie Laundry Co. truck (layer 485)
 PD_ART.pr_phone_booth = "assets/city/pr_phone_booth.png"; PD_ART.fu_phone = "assets/home2/fu_phone.png";   // layer 480
 for (const k of ["rf_apartment", "rf_gun_store", "rf_cyber_shop", "rf_cl_threadbare", "rf_cl_neontailor", "rf_cl_coatcheck", "ap_pool", "ap_tree_big", "ap_tree_small", "ap_fountain"]) PD_ART[k] = "assets/city/" + k + ".png";
-for (const k of ["jk_french_long", "jk_french_short", "jk_biker", "jk_duster", "sh_tee", "sh_mesh", "ht_fedora", "ht_beanie", "ht_visor"]) PD_ART["cl_" + k] = "assets/runner/clothes/" + k + "_icon.png";   // the outfit icons
+for (const k of ["jk_french_long", "jk_french_short", "jk_biker", "jk_duster", "jk_mannequin", "sh_tee", "sh_mesh", "ht_fedora", "ht_beanie", "ht_visor"]) PD_ART["cl_" + k] = "assets/runner/clothes/" + k + "_icon.png";   // the outfit icons
 for (const k of ["cl_rack_round", "cl_rack_wall", "cl_mirror", "cl_booth", "cl_mannequin", "cl_shoes", "cl_hats"]) PD_ART[k] = "assets/city/" + k + ".png";   // the clothing store props
 PD_ART.cy_bed = "assets/runner/cyber/surgery_bed.png"; PD_ART.cy_tray = "assets/runner/cyber/tray_instruments.png";   // the cyber shop rooms
 for (const k of ["int_apt_long_f0", "int_apt_long_f1", "int_apt_side_f0", "int_apt_side_f1", "int_gun_store", "int_happy_hippy"]) PD_ART[k] = "assets/interiors/" + k + ".png";
@@ -15273,17 +15276,20 @@ const RUNNER_API = (function () {
      head. A jacket goes over a shirt. The garments are cut for the BIG build; hats fit any head. k: a hat's width as a multiple of the head's,
      dy: a hat's shift (head heights). Files: assets/runner/clothes/<id>_torso.png, _armL.png, _armR.png (and <id>.png for a hat). */
   const CLOTHES = {
-    jk_french_long:  { slot: 'jacket', name: 'LONG FRENCH COAT', price: 900 },
-    jk_french_short: { slot: 'jacket', name: 'SHORT FRENCH COAT', price: 650 },
-    jk_biker:        { slot: 'jacket', name: 'FUTURE BIKER JACKET', price: 800 },
-    jk_duster:       { slot: 'jacket', name: 'FUR-COLLAR DUSTER', price: 700 },
+    jk_french_long:  { slot: 'jacket', name: 'LONG FRENCH COAT', price: 900, sl: 0.82 },
+    jk_french_short: { slot: 'jacket', name: 'SHORT FRENCH COAT', price: 650, sl: 0.82 },
+    jk_biker:        { slot: 'jacket', name: 'FUTURE BIKER JACKET', price: 800, sl: 0.82 },
+    jk_duster:       { slot: 'jacket', name: 'FUR-COLLAR DUSTER', price: 700, sl: 0.82 },
+    jk_mannequin:    { slot: 'jacket', name: 'LONG CITY COAT', price: 750, sl: 0.82 },
     sh_tee:          { slot: 'shirt', name: 'SUNSET TEE', price: 80 },
     sh_mesh:         { slot: 'shirt', name: 'CIRCUIT MESH SHIRT', price: 220 },
     ht_fedora:       { slot: 'hat', name: 'NOIR FEDORA', price: 160, k: 1.5, dy: -0.03 },
     ht_beanie:       { slot: 'hat', name: 'GLOW-BADGE BEANIE', price: 60, k: 1.14, dy: -0.02 },
     ht_visor:        { slot: 'hat', name: 'VISOR CAP', price: 240, k: 1.18, dy: 0 },
   };
-  const CL_BODIES = { big: 1 }, CL_W = 800, CL_H = 900, clothOwned = new Set(), CL_IMG = {};
+  // CL_SCALE: every garment is drawn this much bigger about the neck, so the shoulders are covered. sl (per jacket): how long the sleeves are, as a share of
+  // the drawn length (0.82 = 18% shorter), so the hands come out of the cuffs. Raise or lower these two numbers to tune the fit.
+  const CL_BODIES = { big: 1 }, CL_W = 800, CL_H = 900, CL_SCALE = 1.08, clothOwned = new Set(), CL_IMG = {};
   function clImg(file) { if (!CL_IMG[file]) { const im = new Image(); im.src = 'assets/runner/clothes/' + file + '.png'; CL_IMG[file] = im; } return CL_IMG[file]; }
   const clReady = (im) => im && im.complete && im.naturalWidth > 0;
   function giveClothes(ids) { const before = clothOwned.size; (ids || Object.keys(CLOTHES)).forEach((id) => { if (CLOTHES[id]) clothOwned.add(id); }); if (clothOwned.size > before) say('CLOTHES: ' + clothOwned.size + ' PIECES. Y WHEEL > CLOTHES.', 4); }
@@ -15302,12 +15308,15 @@ const RUNNER_API = (function () {
       const id = RUNNER_LOOK[slot]; if (!id || !CLOTHES[id]) continue;
       const t = clImg(id + '_torso'), L = clImg(id + '_armL'), R = clImg(id + '_armR');
       if (!clReady(t)) continue;
+      const ncx = X0 + 400 * (bw / CL_W), ncy = Y0 + 262 * (bw / CL_W), sl = CLOTHES[id].sl || 1;
+      ctx.save(); ctx.translate(ncx, ncy); ctx.scale(CL_SCALE, CL_SCALE); ctx.translate(-ncx, -ncy);   // a little bigger about the neck: the shoulders are covered
       ctx.drawImage(t, X0, Y0, dw, dh);
       for (const [im, pvx, k] of [[L, 125, kL], [R, 708, kR]]) {
         if (!clReady(im)) continue;
         const qx = X0 + pvx * s, qy = Y0 + SH_Y * s;
-        ctx.save(); ctx.translate(qx, qy); ctx.scale(1, k); ctx.translate(-qx, -qy); ctx.drawImage(im, X0, Y0, dw, dh); ctx.restore();
+        ctx.save(); ctx.translate(qx, qy); ctx.scale(1, k * sl); ctx.translate(-qx, -qy); ctx.drawImage(im, X0, Y0, dw, dh); ctx.restore();   // sl: shorter sleeves, the hands show
       }
+      ctx.restore();
     }
   }
   function drawHat(x, hy, hw, hh) {
