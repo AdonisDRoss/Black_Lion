@@ -6284,6 +6284,17 @@ const CYBER_CELLS = [
   { i: 20, j: 6  },   // the yards
 ];
 const isCyberCell = (i, j) => CYBER_CELLS.some((c) => c.i === i && c.j === j);
+/* CLOTHING STORES: four, placed, each with its painted roof (asp: the roof art's width over its height). They sell the nine outfit pieces. */
+const CLOTHIER_CELLS = [
+  { i: 4,  j: 8,  roof: "rf_cl_threadbare", asp: 1.478, name: "THREADBARE CLOTHIERS" },                 // the hood
+  { i: 7,  j: 15, roof: "rf_cl_neontailor", asp: 1.589, name: "NEON TAILOR CLOTHIERS" },               // neon flats
+  { i: 10, j: 1,  roof: "rf_cl_coatcheck",  asp: 1.366, name: "COAT CHECK, LEATHER & LIGHT" },         // uptown
+  { i: 4,  j: 13, roof: "rf_cl_threadbare", asp: 1.478, name: "THREADBARE CLOTHIERS" },                 // chinatown, the second branch
+];
+const isClothierCell = (i, j) => CLOTHIER_CELLS.some((c) => c.i === i && c.j === j);
+// what they sell: [name, price, id]. The art and the effects live in the Runner (CLOTHES); this is the shop's list.
+const CLOTHES_MENU = [["LONG FRENCH COAT", 900, "jk_french_long"], ["SHORT FRENCH COAT", 650, "jk_french_short"], ["FUTURE BIKER JACKET", 800, "jk_biker"], ["FUR-COLLAR DUSTER", 700, "jk_duster"],
+  ["SUNSET TEE", 80, "sh_tee"], ["CIRCUIT MESH SHIRT", 220, "sh_mesh"], ["NOIR FEDORA", 160, "ht_fedora"], ["GLOW-BADGE BEANIE", 60, "ht_beanie"], ["VISOR CAP", 240, "ht_visor"]];
 
 const SHOP_KEYS = ["ps_counter", "ps_shelf", "ps_display_case", "ps_safe_large",
   "ps_camera_lot", "ps_guitar_rack", "ps_toolbox", "ps_sign", "ps_stool",
@@ -6553,7 +6564,7 @@ function getCell(i, j) {
     || isBankCell(i, j)
     || isFoodCell(i, j)
     || isTradeCell(i, j)
-    || isPawnCell(i, j) || isJewelCell(i, j) || isCyberCell(i, j)
+    || isPawnCell(i, j) || isJewelCell(i, j) || isCyberCell(i, j) || isClothierCell(i, j)
     || isAsylumCell(i, j) || isHospitalCell(i, j);
   if (gasLot) walls = null;
   else if (landmark) {
@@ -8349,6 +8360,19 @@ function makeFloor(b, f, rnd) {
          everything of value is on the far side of glass -- which is what makes a smash-and-grab
          a different problem here than in the pawn shop next door. */
       case "jewel":
+        if (b.clothier) {   // a clothing store: jackets on a rail along the back wall, two round racks, a mannequin, a mirror, a fitting booth, shoes and the hat stand
+          const rw = Math.min(Math.max(70, W2 * 0.4), 110);
+          P(q2.x0 + pad, q2.y0 + pad, rw, rw * 0.78, "cl_rack_wall");
+          P(q2.x1 - pad - rw, q2.y0 + pad, rw, rw * 0.78, "cl_rack_wall");
+          P(cx - 54, cy - 6, 44, 44, "cl_rack_round");
+          P(cx + 10, cy - 6, 44, 44, "cl_rack_round");
+          P(q2.x0 + pad, cy + 14, 34, 46, "cl_mannequin");
+          P(q2.x1 - pad - 40, cy - 34, 40, 38, "cl_mirror");
+          P(q2.x1 - pad - 52, q2.y1 - pad - 52, 52, 52, "cl_booth");
+          P(q2.x0 + pad + 40, q2.y1 - pad - 54, 40, 54, "cl_shoes");
+          P(cx - 20, q2.y1 - pad - 46, 46, 46, "cl_hats");
+          break;
+        }
         if (b.cyber) {   // the cyber shop (Chrome & Bone): a surgery bed in the middle of the room, a table beside it, the tray of instruments on the table. Not the jeweller's cases.
           P(cx - 22, cy - 38, 44, 76, "cy_bed");
           P(cx + 30, cy - 26, 30, 22, "table");
@@ -10435,23 +10459,25 @@ function genBuildings(zone, lx0, ly0, lx1, ly1, rnd, i, j) {
      something that happens to appear in a neighbourhood. Behind the civic check, so the one
      Arden cell that carries the mayor's house is never contested. */
   /* Bars, cafes and gun shops. One branch: they differ only in kind and the sign over it. */
-  if ((isPawnCell(i, j) || isJewelCell(i, j) || isCyberCell(i, j)) && !civicAt(i, j)) {
-    const cy = isCyberCell(i, j), jew = isJewelCell(i, j) || cy;
+  if ((isPawnCell(i, j) || isJewelCell(i, j) || isCyberCell(i, j) || isClothierCell(i, j)) && !civicAt(i, j)) {
+    const cy = isCyberCell(i, j), cl = CLOTHIER_CELLS.find((q) => q.i === i && q.j === j), jew = isJewelCell(i, j) || cy || !!cl;
     const tw = Math.min(LW * 0.52, 18 * MU), th = Math.min(LH * 0.42, 14 * MU);
     const b = mkB(lx0 + (LW - tw) / 2, ly0 + (LH - th) * 0.50, tw, th, 1, "store", rnd, key);
     b.retail = true; b.eatery = false;
     b.biz = jew ? "jewel" : "pawn";
     b.arch = jew ? "jewel" : "pawn";
     b.signKey = jew ? "sign_wood" : "sign_pawnshop";
-    b.name = cy ? "CHROME & BONE \u00b7 CYBERWARE" : jew ? "ALDRIDGE FINE JEWELRY" : "THIRD ST PAWN";
+    b.name = cy ? "CHROME & BONE \u00b7 CYBERWARE" : cl ? cl.name : jew ? "ALDRIDGE FINE JEWELRY" : "THIRD ST PAWN";
+    if (cl) b.clothier = true;
     if (cy) { b.cyber = true; b.doctor = ["doctor_cap", "doctor_grey_bun", "doctor_grey_knot"][Math.max(0, CYBER_CELLS.findIndex((q) => q.i === i && q.j === j)) % 3]; }   // a different doctor in each shop (the sewer clinic has the bald one)
     b.tone = jew ? 0.6 : 0.36;
     out.push(faceDoor(b, lx0, ly0, lx1, ly1, rnd));
-    if (cy) {   // Donny's Chrome & Bone roof: the footprint takes the art's shape, the roof is the art
+    const art = cy ? { roof: "rf_cyber_shop", asp: 1.59 } : cl;
+    if (art) {   // the painted roof (Chrome & Bone, or a clothing store's): the footprint takes the art's shape, the roof is the art
       const sd = b.door.side, L = Math.min(Math.max(LW, LH) * 0.74, 560), cx0 = b.x + b.w / 2, cy0 = b.y + b.h / 2;
-      if (sd === 0 || sd === 2) { b.w = Math.min(L, LW - 60); b.h = b.w / 1.59; } else { b.h = Math.min(L, LH - 60); b.w = b.h / 1.59; }
+      if (sd === 0 || sd === 2) { b.w = Math.min(L, LW - 60); b.h = b.w / art.asp; } else { b.h = Math.min(L, LH - 60); b.w = b.h / art.asp; }
       b.x = clamp(cx0 - b.w / 2, lx0 + 20, lx1 - 20 - b.w); b.y = clamp(cy0 - b.h / 2, ly0 + 20, ly1 - 20 - b.h);
-      b.door.pos = 0.5; b.roofKey = "rf_cyber_shop"; b._plate = undefined; b.plans = null;
+      b.door.pos = 0.5; b.roofKey = art.roof; b._plate = undefined; b.plans = null;
     }
     return dryOut(out);
   }
@@ -11489,8 +11515,9 @@ const ARM_SETS = {
 ARM_BY_YT.yt_crew_leroy = ARM_SETS.leroy; ARM_BY_YT.yt_crew_viejo = ARM_SETS.pablo;
 PD_ART.vh_hippy_truck = "assets/vehicles/vh_hippy_truck.png";   // the Happy Hippie Laundry Co. truck (layer 485)
 PD_ART.pr_phone_booth = "assets/city/pr_phone_booth.png"; PD_ART.fu_phone = "assets/home2/fu_phone.png";   // layer 480
-for (const k of ["rf_apartment", "rf_gun_store", "rf_cyber_shop", "ap_pool", "ap_tree_big", "ap_tree_small", "ap_fountain"]) PD_ART[k] = "assets/city/" + k + ".png";
+for (const k of ["rf_apartment", "rf_gun_store", "rf_cyber_shop", "rf_cl_threadbare", "rf_cl_neontailor", "rf_cl_coatcheck", "ap_pool", "ap_tree_big", "ap_tree_small", "ap_fountain"]) PD_ART[k] = "assets/city/" + k + ".png";
 for (const k of ["jk_french_long", "jk_french_short", "jk_biker", "jk_duster", "sh_tee", "sh_mesh", "ht_fedora", "ht_beanie", "ht_visor"]) PD_ART["cl_" + k] = "assets/runner/clothes/" + k + "_icon.png";   // the outfit icons
+for (const k of ["cl_rack_round", "cl_rack_wall", "cl_mirror", "cl_booth", "cl_mannequin", "cl_shoes", "cl_hats"]) PD_ART[k] = "assets/city/" + k + ".png";   // the clothing store props
 PD_ART.cy_bed = "assets/runner/cyber/surgery_bed.png"; PD_ART.cy_tray = "assets/runner/cyber/tray_instruments.png";   // the cyber shop rooms
 for (const k of ["int_apt_long_f0", "int_apt_long_f1", "int_apt_side_f0", "int_apt_side_f1", "int_gun_store", "int_happy_hippy"]) PD_ART[k] = "assets/interiors/" + k + ".png";
 for (const k of ["tx_pool_water", "tx_carpet_blue", "tx_carpet_tan"]) PD_ART[k] = "assets/tex/" + k + ".png";
@@ -15260,8 +15287,9 @@ const RUNNER_API = (function () {
   function clImg(file) { if (!CL_IMG[file]) { const im = new Image(); im.src = 'assets/runner/clothes/' + file + '.png'; CL_IMG[file] = im; } return CL_IMG[file]; }
   const clReady = (im) => im && im.complete && im.naturalWidth > 0;
   function giveClothes(ids) { const before = clothOwned.size; (ids || Object.keys(CLOTHES)).forEach((id) => { if (CLOTHES[id]) clothOwned.add(id); }); if (clothOwned.size > before) say('CLOTHES: ' + clothOwned.size + ' PIECES. Y WHEEL > CLOTHES.', 4); }
-  function wearCloth(id) {
+  function wearCloth(id, force) {   // force: put it on, never take it off (the shop)
     const c = CLOTHES[id]; if (!c || !clothOwned.has(id)) return;
+    if (force && RUNNER_LOOK[c.slot] === id) return;
     if (c.slot !== 'hat' && !CL_BODIES[RUNNER_LOOK.body]) { say('THESE ARE CUT FOR THE BIG BUILD. HERS ARE COMING.', 4); return; }
     const on = RUNNER_LOOK[c.slot] === id; RUNNER_LOOK[c.slot] = on ? null : id;
     say(c.name + (on ? ' TAKEN OFF.' : ' ON.'), 3);
@@ -23184,7 +23212,7 @@ const RUNNER_API = (function () {
     // on release -- readPad() folds both into the same fields the gamepad poll already fills.
     touchStick: (x, y) => { TOUCH.x = x || 0; TOUCH.y = y || 0; },
     touchBtn: (k, on) => { if (TOUCH.hasOwnProperty(k)) TOUCH[k] = !!on; },
-    touchPad, takeStash, takeBox, setBox, giveClothes, fitCyber, hasCyber: (id) => cyb(id),
+    touchPad, takeStash, takeBox, setBox, giveClothes, wearCloth, hasCloth: (id) => clothOwned.has(id), fitCyber, hasCyber: (id) => cyb(id),
     keepOut, canSpawn, windTrash,
     overlay,
     augments,
@@ -38085,6 +38113,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
       vn_barrier: "vn_barrier", vn_cases: "vn_cases", vn_monitor: "vn_monitor",
       vn_drumkit_flip: "vn_drumkit_flip",
       cy_bed: "cy_bed", cy_tray: "cy_tray",
+      cl_rack_round: "cl_rack_round", cl_rack_wall: "cl_rack_wall", cl_mirror: "cl_mirror", cl_booth: "cl_booth", cl_mannequin: "cl_mannequin", cl_shoes: "cl_shoes", cl_hats: "cl_hats",
       /* The staff are props. They stand at a post and never move, so routing them through the
          prop pipeline costs nothing and cannot desync from the room they belong to. */
       st_change: "st_change", st_mech: "st_mech", st_owner: "st_owner",
@@ -39766,7 +39795,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
       ar_cab_ironcurtain: 1, ar_cab_thefront: 1, ar_cab_curtain2: 1, ar_cab_brawler: 1,
       ar_cocktail: 1, vn_drumkit: 1,
       ar_change: 1, ar_snack: 1, ar_photo: 1,
-      cy_bed: 1,
+      cy_bed: 1, cl_rack_round: 1, cl_rack_wall: 1, cl_mirror: 1, cl_booth: 1, cl_mannequin: 1, cl_shoes: 1, cl_hats: 1,
       vn_main_stage: 1, vn_drum_riser: 1, vn_pastack: 1, vn_amp_stack: 1,
       vn_amp_combo: 1, vn_merch: 1, vn_cases: 1, vn_barrier: 1, vn_stage_steps: 1,
       sk_rack: 1, sk_shelf: 1, sk_counter: 1,
@@ -45967,6 +45996,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
     ["pizza", "chicken", "soul", "taqueria", "noodle", "italian"].forEach((k) => { BIZ_MENU[k] = BIZ_MENU.diner; });
     ["grocer", "general", "news", "deli"].forEach((k) => { BIZ_MENU[k] = BIZ_MENU.corner; });
     // CYBERWARE: [label with what it does, price, "cyber:<slot id>"]. Buying one fits it at once (the buffs are in the Runner, see CYBER_KIT).
+    BIZ_MENU.clothier = CLOTHES_MENU.map((q) => [q[0] + " \u00b7 " + (q[2].slice(0, 2) === "jk" ? "JACKET" : q[2].slice(0, 2) === "sh" ? "SHIRT" : "HAT"), q[1], "cloth:" + q[2]]);
     BIZ_MENU.cyber = [["CYBER EYES \u00b7 LASER RANGE +30%", 900, "cyber:eyes"], ["CHEST PLATE \u00b7 20% LESS DAMAGE", 1200, "cyber:chest"], ["SPINAL LINK \u00b7 STUNS ON YOU HALF AS LONG", 1500, "cyber:spine"],
       ["L ARM SERVO \u00b7 LASER 12% FASTER", 700, "cyber:armL"], ["R ARM SERVO \u00b7 LASER 12% FASTER", 700, "cyber:armR"], ["L HAND MODS \u00b7 YOUR STUNS +25%", 500, "cyber:handL"],
       ["R HAND MODS \u00b7 YOUR STUNS +25%", 500, "cyber:handR"], ["L LEG ACTUATOR \u00b7 WALK 8% FASTER", 600, "cyber:legL"], ["R LEG ACTUATOR \u00b7 WALK 8% FASTER", 600, "cyber:legR"]];
@@ -46177,7 +46207,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
       if ((g.pinv || []).length) L.push({ id: "biz:sell:pockets:0", nm: "WHAT'S IN YOUR POCKETS (" + g.pinv.length + ")", val: g.pinv.length * 15 });
       return L; }
     function bizShopPanel() {
-      const S = g.shop; if (!S) return null; const b = S.b, M = b.cyber ? BIZ_MENU.cyber : BIZ_MENU[b.biz], e = econOf(b);
+      const S = g.shop; if (!S) return null; const b = S.b, M = b.cyber ? BIZ_MENU.cyber : b.clothier ? BIZ_MENU.clothier : BIZ_MENU[b.biz], e = econOf(b);
       if (g.bizView === "sell") { const L = sellList();
         return { title: (b.name || "THE PAWN SHOP") + " \u00b7 SELLING", face: null,
           text: g.bizSaid || (L.length ? "\u201cLet's see what you got.\u201d He has $" + Math.round(e.till).toLocaleString() + " in the till." : "\u201cYou got nothing I want.\u201d"),
@@ -46203,8 +46233,14 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
         if (e2.till < q.val) { g.bizSaid = "\u201cI ain't got that kind of cash on hand.\u201d"; return; }
         const [, , kind, arg] = id.split(":");
         if (kind === "bag") g.p.bag.splice(+arg, 1); else if (kind === "gun") g.rack = g.rack.filter((k) => k !== arg); else if (kind === "drug") { g.p.drugs[arg] = 0; } else g.pinv = [];
-        e2.till -= q.val; g.p.cash = (g.p.cash || 0) + q.val; g.bizSaid = "He turns it over, nods, counts out $" + q.val + ". You have $" + g.p.cash.toLocaleString() + "."; return; } const b = S.b, M = b.cyber ? BIZ_MENU.cyber : BIZ_MENU[b.biz] || [], it = M[+id.split(":")[2]]; if (!it) return; const e = econOf(b);
+        e2.till -= q.val; g.p.cash = (g.p.cash || 0) + q.val; g.bizSaid = "He turns it over, nods, counts out $" + q.val + ". You have $" + g.p.cash.toLocaleString() + "."; return; } const b = S.b, M = b.cyber ? BIZ_MENU.cyber : b.clothier ? BIZ_MENU.clothier : BIZ_MENU[b.biz] || [], it = M[+id.split(":")[2]]; if (!it) return; const e = econOf(b);
       if (it[2] === "sell") { g.bizView = "sell"; g.bizSaid = null; return; }
+      if (typeof it[2] === "string" && it[2].indexOf("cloth:") === 0) {   // CLOTHES: bought and put on at once (the Y wheel > CLOTHES to change)
+        const cid = it[2].slice(6);
+        if (RUNNER_API.hasCloth(cid)) { g.bizSaid = "\u201cYou own that one. Y wheel, clothes.\u201d"; return; }
+        const pr = price513(it[1]); if ((g.p.cash || 0) < pr) { g.bizSaid = "\u201c$" + pr + ". You're short.\u201d"; return; }
+        g.p.cash -= pr; e.till += pr; RUNNER_API.giveClothes([cid]); RUNNER_API.wearCloth(cid, true);
+        g.bizSaid = "\u201cIt suits you. Keep it on.\u201d " + it[0].split(" \u00b7 ")[0] + " BOUGHT. $" + (g.p.cash || 0).toLocaleString() + " left."; return; }
       if (typeof it[2] === "string" && it[2].indexOf("cyber:") === 0) {   // CYBERWARE: paid for and fitted here
         const cid = it[2].slice(6);
         if (RUNNER_API.hasCyber(cid)) { g.bizSaid = "\u201cThat one is already in you.\u201d"; return; }
@@ -49223,7 +49259,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
     G.plainCellsT = () => { const out = [], FL = ["capPlate", "landmark", "hideout", "dealer", "repair", "school", "homeOf", "stuHome", "pd", "mercBar", "inPrison", "den", "club", "bank", "uterm", "rowhouse", "biz", "named"];
       for (let i = 0; i < 22; i++) for (let j = 0; j < 22; j++) { const c = getCell(i, j); if (!c) continue; const z = zoneOf(i, j);
         if (/park|projects|terminal|cemetery|skate|mountain|water|kestrel/.test(z || "")) continue;
-        if (isGasCell(i, j) || isShopCell(i, j) || isFireCell(i, j) || isBankCell(i, j) || isTradeCell(i, j) || isPawnCell(i, j) || isJewelCell(i, j) || isCyberCell(i, j) || isFoodCell(i, j)) continue;
+        if (isGasCell(i, j) || isShopCell(i, j) || isFireCell(i, j) || isBankCell(i, j) || isTradeCell(i, j) || isPawnCell(i, j) || isJewelCell(i, j) || isCyberCell(i, j) || isClothierCell(i, j) || isFoodCell(i, j)) continue;
         if (MARKS.some((m) => m.i === i && m.j === j)) continue;
         if ((c.blds || []).some((b) => FL.some((f) => b[f]) || b.kind === "landmark")) continue;
         if (c.lx1 - c.lx0 < 1000 || c.ly1 - c.ly0 < 1000) continue;
@@ -56317,7 +56353,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
       for (let i = ci - 2; i <= ci + 2; i++) for (let j = cj - 2; j <= cj + 2; j++) { if (i < 0 || j < 0 || i >= CITY_N || j >= CITY_N) continue; const c = getCell(i, j); if (!c) continue;
         if (c.stan) return c;
         const z = zoneOf(i, j); if (/park|projects|terminal|cemetery|skate|mountain|water|kestrel/.test(z || "")) continue;
-        if (isGasCell(i, j) || isShopCell(i, j) || isFireCell(i, j) || isBankCell(i, j) || isTradeCell(i, j) || isPawnCell(i, j) || isJewelCell(i, j) || isCyberCell(i, j) || isFoodCell(i, j)) continue;
+        if (isGasCell(i, j) || isShopCell(i, j) || isFireCell(i, j) || isBankCell(i, j) || isTradeCell(i, j) || isPawnCell(i, j) || isJewelCell(i, j) || isCyberCell(i, j) || isClothierCell(i, j) || isFoodCell(i, j)) continue;
         if (MARKS.some((m) => m.i === i && m.j === j)) continue;
         if ((c.blds || []).some((b) => FL.some((f) => b[f]) || b.kind === "garage" || b.kind === "warehouse")) continue;   // a garage block might be where the scrapyard goes: leave those alone
         if (c.lx1 - c.lx0 < 1000 || c.ly1 - c.ly0 < 1000) continue;
@@ -56391,7 +56427,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
         if (c.apt) return c;
         if (c.stan || (i === DEN_CELL.i && j === DEN_CELL.j) || (i === WOLVES_CELL.i && j === WOLVES_CELL.j) || (i === CLUB_CELL.i && j === CLUB_CELL.j) || (i === CORVO_CELL.i && j === CORVO_CELL.j)) continue;
         const z = zoneOf(i, j); if (/park|projects|terminal|cemetery|skate|mountain|water|kestrel/.test(z || "")) continue;
-        if (isGasCell(i, j) || isShopCell(i, j) || isFireCell(i, j) || isBankCell(i, j) || isTradeCell(i, j) || isPawnCell(i, j) || isJewelCell(i, j) || isCyberCell(i, j) || isFoodCell(i, j)) continue;
+        if (isGasCell(i, j) || isShopCell(i, j) || isFireCell(i, j) || isBankCell(i, j) || isTradeCell(i, j) || isPawnCell(i, j) || isJewelCell(i, j) || isCyberCell(i, j) || isClothierCell(i, j) || isFoodCell(i, j)) continue;
         if (MARKS.some((m) => m.i === i && m.j === j)) continue;
         if ((c.blds || []).some((b) => FL.some((f) => b[f]) || b.kind === "garage" || b.kind === "warehouse")) continue;
         if (c.lx1 - c.lx0 < 1040 || c.ly1 - c.ly0 < 980) continue;
@@ -59346,7 +59382,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
         // after the pumps and the body shop, so those keep the surfaces they draw for themselves
         // the Arden bank keeps a forecourt, not a front lawn
         if (c.zone === "arden" && !isBankCell(i, j) && !isFoodCell(i, j) && !isTradeCell(i, j)
-            && !isPawnCell(i, j) && !isJewelCell(i, j) && !isCyberCell(i, j)) { drawArdenYard(c); continue; }
+            && !isPawnCell(i, j) && !isJewelCell(i, j) && !isCyberCell(i, j) && !isClothierCell(i, j)) { drawArdenYard(c); continue; }
         ctx.fillStyle = (c.lawn || (inOldTown(i, j) && (c.type === 0 || c.type === 2 || c.type === 3))) ? PF("grass", "#3f5a33")      // layer 472: Old Town was all gravel
           : c.type === 0 ? PF("gravel", C.gravel) : c.type === 1 ? PF("lot", C.lotAsphalt) : c.type === 2 ? PF("dirt", C.dirt) : c.type === 3 ? PF("dirt", "#34322c") : PF("slab", "#3d3d3b");
         ctx.fillRect(c.lx0, c.ly0, lw, lh);
