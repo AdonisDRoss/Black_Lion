@@ -6584,6 +6584,7 @@ function getCell(i, j) {
     const [ocx, ocy] = otCentre(), R = OLDTOWN.rOut + 30;
     blds = blds.filter((b) => {
       const nx = clamp(ocx, b.x, b.x + b.w), ny = clamp(ocy, b.y, b.y + b.h);
+      if (b.reserved) return true;   // a clothing or cyber store is never cut for the circle: the lot is kept for it
       return Math.hypot(ocx - nx, ocy - ny) > R;
     });
   }
@@ -16361,6 +16362,7 @@ const RUNNER_API = (function () {
     let props = [];
     try { props = (buildingPlans(runnerInside)[0] || {}).props || []; } catch (e) { return false; }
     let best = null, bd = 42;
+    if (runnerInside.kind === "bandvenue") for (const sp of VENUE_SEATS) { const q = venuePt(runnerInside, sp[0], sp[1]), d = Math.hypot(walker.x - q.x, walker.y - q.y); if (d < bd) { bd = d; best = q; } }
     for (const p of props) { if (p.t !== "chair") continue; const cx = p.x + p.w / 2, cy = p.y + p.h / 2, d = Math.hypot(walker.x - cx, walker.y - cy); if (d < bd) { bd = d; best = { x: cx, y: cy }; } }
     if (!best) return false;
     SIT.on = true; SIT.x = best.x; SIT.y = best.y; walker.x = best.x; walker.y = best.y;
@@ -23457,6 +23459,14 @@ const RUN_CAT_DESC = { weapons: 'Guns and the like. Drawn from the wheel.', equi
 const CYBER_SLOTS = [['head', 'HEAD', 50, 9], ['chest', 'CHEST', 50, 32], ['spine', 'SPINE', 50, 46], ['armL', 'L ARM', 10, 36], ['armR', 'R ARM', 90, 36],
   ['handL', 'L HAND', 6, 60], ['handR', 'R HAND', 94, 60], ['legL', 'L LEG', 34, 80], ['legR', 'R LEG', 66, 80]];
 // the runner's body with nine cyber squares, one at each part that takes a part. The outline is a drawn placeholder until the art is in.
+/* THE LAST CALL: collision and seats, read off the painted room (its picture coordinates). Walls, the bar counter, the stage and the
+   bathroom block are solid; booth backs are solid, the seats in front of them are not. */
+const VENUE_ROOM = [40, 21, 983, 484];
+const VENUE_SOLID = [[370, 60, 660, 185], [826, 180, 930, 395], [820, 35, 985, 145], [40, 155, 262, 172], [255, 35, 266, 172],
+  [55, 200, 70, 465], [55, 455, 330, 465], [205, 380, 220, 465], [190, 165, 262, 215]];
+const VENUE_SEATS = [[122, 268], [122, 405], [272, 405], [808, 210], [808, 250], [808, 290], [808, 330], [808, 370], [95, 265], [95, 400], [225, 410]];
+function venuePt(b, px, py) { return { x: b.x + (px - VENUE_ROOM[0]) / (VENUE_ROOM[2] - VENUE_ROOM[0]) * b.w, y: b.y + (py - VENUE_ROOM[1]) / (VENUE_ROOM[3] - VENUE_ROOM[1]) * b.h }; }
+function venueBox(b, r) { const a = venuePt(b, r[0], r[1]), c = venuePt(b, r[2], r[3]); return { x: a.x, y: a.y, w: c.x - a.x, h: c.y - a.y }; }
 // the nine parts, by body slot. head is the eyes. name, what it does, and the runner's id for it (RUNNER_API.hasCyber)
 const CYBER_PARTS_UI = {
   head: ['CYBER EYES', 'LASER RANGE +30%', 'eyes'], chest: ['CHEST PLATE', 'TAKE 20% LESS DAMAGE', 'chest'], spine: ['SPINAL LINK', 'STUNS ON YOU LAST HALF AS LONG', 'spine'],
@@ -31835,7 +31845,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
         const key = BAND_ART[m.role], im = key && G.bandImg ? G.bandImg(key) : null;
         if (im && im.complete && im.naturalWidth) {
           const sway = Math.sin(m.anim * 0.9 + m.ph), bob = Math.abs(Math.sin(m.anim * 1.8 + m.ph)) * 1.6;
-          const h = PERSON_H * 1.6, w = h * (im.naturalWidth / im.naturalHeight);
+          const h = PERSON_H * 1.1, w = h * (im.naturalWidth / im.naturalHeight);
           const tc = G.bandTinted(key, BAND_TINT[m.role] || "#8a8f98");
           drawShadow(m.x, m.y + 3, w * 0.36, w * 0.14, 0.3);
           ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(sway * 0.035); ctx.drawImage(tc, -w / 2, -h * 0.82 - bob, w, h); ctx.restore();
@@ -40021,6 +40031,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
 
            Shrunk 6 units on each side so you can brush past a table rather than catching on a
            corner you cannot see from above. */
+        if (g.inside.kind === "bandvenue") for (const r of VENUE_SOLID) list.push(venueBox(g.inside, r));   // the painted room's walls, bar and stage
         for (const p of plan.props) {
           /* `hard` is a box that was sized on purpose -- a ring rope is 28 thick and a bench is
              14 deep, and both of the rules below would have deleted them. Exact, not shrunk. */
@@ -70505,6 +70516,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
               : "FLOOR " + (((hud.floor ?? 0) - (hud.entry ?? 0)) + 1)
                 + " / " + Math.max(1, (hud.floors ?? 1) - (hud.entry ?? 0))}
             {G.current && G.current.inside && G.current.inside.pwing ? " \u00b7 " + G.current.inside.pwing + " BLOCK" : ""}
+            {G.current && G.current.inside && (G.current.inside.clothier || G.current.inside.cyber) ? " \u00b7 " + (G.current.inside.name || "") : ""}   {/* the shop's own name, so you can tell which store you are in */}
             {hud.planKind ? " \u00b7 " + hud.planKind.toUpperCase() : ""}
             {hud.fkind ? ` · ${{ aptart: "FLATS", club: "CLUB FLOOR", terminal: "CONCOURSE", house_g1: "HOUSE", house_g2: "HOUSE", house_u: "UPSTAIRS", tower_flats: "FLATS", dining: "HOUSE", store: "STORE", lobby: "LOBBY", apartments: "APARTMENTS", offices: "OFFICES", reception: "RECEPTION", gymfloor: "GYM", nightclub: "CLUB FLOOR", basement: "BASEMENT · BEDROOMS" }[hud.fkind] || ""}` : ""}
           </div>
