@@ -15312,7 +15312,7 @@ const RUNNER_API = (function () {
   const CLOTHES = {
     jk_french_long:  { slot: 'jacket', name: 'LONG FRENCH COAT', price: 900, sl: 0.82 },
     jk_french_short: { slot: 'jacket', name: 'SHORT FRENCH COAT', price: 650, sl: 0.82 },
-    jk_biker:        { slot: 'jacket', name: 'FUTURE BIKER JACKET', price: 800, sl: 0.82 },
+    jk_biker:        { slot: 'jacket', name: 'FUTURE BIKER JACKET', price: 800, sl: 0.82, ox: 0, oy: 6, os: 1 },   // oy: down toward the chest (the collar sat on the head); ox/os: sideways and size
     jk_duster:       { slot: 'jacket', name: 'FUR-COLLAR DUSTER', price: 700, sl: 0.82 },
     jk_mannequin:    { slot: 'jacket', name: 'LONG CITY COAT', price: 750, sl: 0.82 },
     sh_tee:          { slot: 'shirt', name: 'SUNSET TEE', price: 80 },
@@ -15343,7 +15343,8 @@ const RUNNER_API = (function () {
       const t = clImg(id + '_torso'), L = clImg(id + '_armL'), R = clImg(id + '_armR');
       if (!clReady(t)) continue;
       const ncx = X0 + 400 * (bw / CL_W), ncy = Y0 + 262 * (bw / CL_W), sl = CLOTHES[id].sl || 1;
-      ctx.save(); ctx.translate(ncx, ncy); ctx.scale(CL_SCALE, CL_SCALE); ctx.translate(-ncx, -ncy);   // a little bigger about the neck: the shoulders are covered
+      const kn = CLOTHES[id], K = (kn.os || 1) * CL_SCALE;
+      ctx.save(); ctx.translate(ncx + (kn.ox || 0), ncy + (kn.oy || 0)); ctx.scale(K, K); ctx.translate(-ncx, -ncy);   // the garment's own nudge and size, about the neck
       ctx.drawImage(t, X0, Y0, dw, dh);
       for (const [im, pvx, k] of [[L, 125, kL], [R, 708, kR]]) {
         if (!clReady(im)) continue;
@@ -15976,11 +15977,11 @@ const RUNNER_API = (function () {
     if (arrestDeskNear()) return arrestDesk();   // LAYER 729: E at the desk, under arrest: the sergeant
     if (ARR.on) return;                          // LAYER 729: in cuffs, E does nothing
     if (lying) return;         // LAYER 717: lying on the bag, A and E do nothing else
+    if (runnerInside && trySit()) return;   // a seat first: the bar's people and the bar's own rules come after it
     if (barTalkNow()) return;   // LAYER 747: E by one of the LAST CALL's people talks to him, as A does on the pad
     if (storyTalk()) return;   // LAYER 705: an informant or the doctor beside him
     if (PMB.inside) return;    // LAYER 709: in the bar the bike and the pack stay put
     if (runnerInside && secretNear()) { secretOpen(); return; }   // the secret stash, in the house
-    if (runnerInside && trySit()) return;
     if (runnerInside) { if (fromPad && worldActHook) worldActHook(); return; }   // LAYER 746: indoors, the bike, the cars, the bag and the stashes are outside things: only the building's own action runs
     const bxf = boxNear(); if (bxf) { boxPick(bxf); return; }   // a Game Box lying in the street
     if (secretNear()) { secretOpen(); return; }   // the secret stash: no prompt, you have to know
@@ -16361,10 +16362,10 @@ const RUNNER_API = (function () {
     if (SIT.on) { SIT.on = false; return true; }
     let props = [];
     try { props = (buildingPlans(runnerInside)[0] || {}).props || []; } catch (e) { return false; }
-    let best = null, bd = 42;
-    if (runnerInside.kind === "bandvenue") for (const sp of VENUE_SEATS) { const q = venuePt(runnerInside, sp[0], sp[1]), d = Math.hypot(walker.x - q.x, walker.y - q.y); if (d < bd) { bd = d; best = q; } }
+    let best = null, bd = runnerInside.kind === "bandvenue" ? 95 : 42, near = Infinity;
+    if (runnerInside.kind === "bandvenue") for (const sp of VENUE_SEATS) { const q = venuePt(runnerInside, sp[0], sp[1]), d = Math.hypot(walker.x - q.x, walker.y - q.y); near = Math.min(near, d); if (d < bd) { bd = d; best = q; } }
     for (const p of props) { if (p.t !== "chair") continue; const cx = p.x + p.w / 2, cy = p.y + p.h / 2, d = Math.hypot(walker.x - cx, walker.y - cy); if (d < bd) { bd = d; best = { x: cx, y: cy }; } }
-    if (!best) return false;
+    if (!best) { if (runnerInside.kind === "bandvenue" && walker.on) say("NO SEAT NEAR. THE NEAREST IS " + Math.round(near) + " AWAY.", 2); return false; }
     SIT.on = true; SIT.x = best.x; SIT.y = best.y; walker.x = best.x; walker.y = best.y;
     say("YOU SIT DOWN. MOVE THE STICK TO STAND.", 2);
     return true;
@@ -22051,7 +22052,7 @@ const RUNNER_API = (function () {
         out.push({ label: c.name, sub: slot.toUpperCase() + (on ? ' · ON · PICK TO TAKE OFF' : ' · PICK TO WEAR'), icon: PD_ART['cl_' + id] || null, id: 'gear:cl:' + id }); }
       out.push(back('top')); return out;
     }
-    if (cat === 'weapons') return [...laserItems(), back('top')];
+    if (cat === 'weapons') return [...laserItems(), ...(RUNNER_RACK.list || []).map((k) => ({ label: (G.gunName ? G.gunName(k) : k.toUpperCase()), sub: 'OWNED · PICK TO HOLD IT', icon: null, id: 'gun:' + k })), back('top')];
     if (cat === 'equipment') {
       const out = [];
       if (packOn) out.push({ label: packOff ? 'PUT ON BACKPACK' : 'TAKE OFF BACKPACK', sub: PACK_KIND[packOn].name + (packOff ? ' · OFF, NOT SHOWING' : ' · ON YOUR BACK'), icon: PD_ART['pk_' + packOn] || null, id: 'gear:pack' });
@@ -22165,6 +22166,7 @@ const RUNNER_API = (function () {
     else if (k === 'vest') { if (!vestHave || !vestSet) return; const on = !vestWorn; vestWorn = on; if (on && vestHp == null) vestHp = VEST_MAX; vestSet({ vestOn: on ? 1 : 0 }); say(on ? 'VEST ON. THE BLUE BAR IS YOUR VEST.' : 'VEST OFF.', 3); }
     else if (k === 'phone') { if (!phoneOwned) return; if (phoneHook) phoneHook(); }
     else if (k === 'hover') { if (hoverOwned) callHoverBike(); }
+    else if (k.startsWith('gun:')) { if (G.pickGun) G.pickGun(k.slice(4)); say((G.gunName ? G.gunName(k.slice(4)) : 'GUN') + ' IN HAND. IN THE RUNNER THE PISTOL IS THE LASER.', 3); }
     else if (k === 'box') { if (boxOwned && boxHook) boxHook(); }
     else if (k === 'mask') { if (!gasOwned) return; setMask(!mask); say(mask ? 'GAS MASK ON.' : 'GAS MASK OFF.', 3); }
     else if (k === 'bag') { if (!sleepOwned || lying) return; if (sleepDown) pickBag(); else putBag(); }   // LAYER 692: not while he lies on it
@@ -22368,6 +22370,7 @@ const RUNNER_API = (function () {
   function boxPick(b) { b.got = true; boxReq = true; say(boxOwned ? 'ANOTHER GAME BOX. YOU ALREADY HAVE ONE.' : 'A GAME BOX. 8-BIT POCKET. IT IS ON THE Y WHEEL.', 5); boxOwned = true; }
   function takeBox() { const r = boxReq; boxReq = false; return r; }
   function setBox(on, hook) { boxOwned = !!on; boxHook = hook || null; }
+  const RUNNER_RACK = { list: [] };   // the guns the main game's rack holds, shown on the wheel (set each frame)
   const PACK_STASH = [];      // { kind, x, y, got }
   function packStashStart() {
     packsPlaced = true;
@@ -23277,6 +23280,7 @@ const RUNNER_API = (function () {
     // on release -- readPad() folds both into the same fields the gamepad poll already fills.
     touchStick: (x, y) => { TOUCH.x = x || 0; TOUCH.y = y || 0; },
     touchBtn: (k, on) => { if (TOUCH.hasOwnProperty(k)) TOUCH[k] = !!on; },
+    setRack: (list) => { RUNNER_RACK.list = Array.isArray(list) ? list.slice() : []; },
     touchPad, takeStash, takeBox, setBox, giveClothes, wearCloth, hasCloth: (id) => clothOwned.has(id), fitCyber, hasCyber: (id) => cyb(id),
     keepOut, canSpawn, windTrash,
     overlay,
@@ -32607,6 +32611,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
          the hero. A whole-body plate is held to 40 across (his shoulders and arms), however wide its picture is (Tony was 54). */
       const tl567 = AP && AP.wid && !p.hero && !p.big ? Math.min(p.tall || 1, 1) : (p.tall || 1);
       let h = AP && AP.wid ? 30 * (p.jit || 1) * 0.82 * tl567 * AP.wid * inK * 0.8 / (im.width / im.height) : 30 * (p.jit || 1) * 0.82 * tl567 * (AP ? AP.scale : (YT_SCALE[p.yt] || 1)) * inK;
+      h = clamp(h, PERSON_H * 0.9, PERSON_H * 1.1);   // ONE STANDARD PERSON: nobody on foot is drawn much taller or shorter than the player (the bar patrons were ~2x)
       if (!AP && !p.hero && !p.big && h * (im.width / im.height) > 40 * inK) h = 40 * inK / (im.width / im.height);
       const w = h * (im.width / im.height);
       const sp = Math.hypot(p.vx || 0, p.vy || 0);
@@ -39415,7 +39420,17 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
       ctx.fillRect(b.x, b.y, b.w, b.h);
       /* THE LAST CALL, painted: the whole room (stage, bar, booths, back rooms, bathrooms, dance floor) is one picture,
          laid over the footprint so it lines up with the room's walls. Only the venue uses it. */
-      const vIm = b.kind === "bandvenue" && G.venueImg && G.venueImg(); if (vIm && vIm.complete && vIm.naturalWidth) { ctx.drawImage(vIm, b.x, b.y, b.w, b.h); ctx.globalAlpha = alpha; return; }
+      const vIm = b.kind === "bandvenue" && G.venueImg && G.venueImg(); if (vIm && vIm.complete && vIm.naturalWidth) {
+        ctx.drawImage(vIm, b.x, b.y, b.w, b.h);
+        // THE DANCE FLOOR: the painted grid is covered, and redrawn in code so it pulses between magenta and cyan with the band's beat
+        { const d0 = venuePt(b, 330, 197), d1 = venuePt(b, 718, 388), dw = d1.x - d0.x, dh = d1.y - d0.y, t = performance.now() / 1000;
+          const p = 0.5 + 0.5 * Math.sin(t * 4.2), q = 0.5 + 0.5 * Math.sin(t * 4.2 + 2.1);
+          ctx.fillStyle = "rgba(6,4,14,0.92)"; ctx.fillRect(d0.x, d0.y, dw, dh);
+          ctx.lineWidth = 1.6; ctx.shadowBlur = 6;
+          for (let i = 0; i <= 8; i++) { const x = d0.x + dw * i / 8; const useMag = ((i + Math.floor(t * 4)) % 2) === 0; ctx.strokeStyle = useMag ? `rgba(255,80,220,${0.45 + 0.5 * p})` : `rgba(80,230,255,${0.45 + 0.5 * q})`; ctx.shadowColor = ctx.strokeStyle; ctx.beginPath(); ctx.moveTo(x, d0.y); ctx.lineTo(x, d1.y); ctx.stroke(); }
+          for (let j = 0; j <= 5; j++) { const y = d0.y + dh * j / 5; const useMag = ((j + Math.floor(t * 4)) % 2) === 1; ctx.strokeStyle = useMag ? `rgba(255,80,220,${0.45 + 0.5 * q})` : `rgba(80,230,255,${0.45 + 0.5 * p})`; ctx.shadowColor = ctx.strokeStyle; ctx.beginPath(); ctx.moveTo(d0.x, y); ctx.lineTo(d1.x, y); ctx.stroke(); }
+          ctx.shadowBlur = 0; }
+        ctx.globalAlpha = alpha; return; }
       /* A civic roof plate, if this building has one. Drawn to the footprint so it is in
          proportion with everything else rather than whatever size the art happened to be. */
       /* Cabins. The pass gets its own roof and floor rather than the city's tar and lino --
@@ -46112,6 +46127,8 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
       ["BERETTA 92", 450, "gun", 0, "beretta"], ["SUPPRESSED .22", 650, "gun", 0, "pistol_sd", 1], ["KEVLAR VEST", 400, "vest"], ["PUMP SHOTGUN", 420, "gun", 0, "shotgun_long"], ["HUNTING RIFLE", 650, "gun", 0, "rifle_bolt"],
       ["SAWED-OFF", 500, "gun", 0, "shotgun_short", 1], ["AR, FULL AUTO", 1600, "gun", 0, "rifle_auto", 1], ["UZI", 1800, "gun", 0, "smg_uzi", 1],
       ["BOX OF ROUNDS", 20, "ammo"]];
+    G.gunName = (k) => { const e = BIZ_MENU.guns.find((q) => q[4] === k); return e ? e[0] : String(k).toUpperCase(); };
+    G.pickGun = (k) => { const g0 = G.current; if (!g0 || !g0.p || !(g0.rack || []).includes(k)) return; const A0 = (g0.ammoBy = g0.ammoBy || {}); if (g0.p.wpn && g0.p.wpn !== k) A0[g0.p.wpn] = g0.p.ammo; g0.p.wpn = k; g0.p.ammo = A0[k] || WPN_AMMO[k] || 6; g0.p.holstered = false; };
     ["pub", "tavern"].forEach((k) => { BIZ_MENU[k] = BIZ_MENU.bar; });
     ["pizza", "chicken", "soul", "taqueria", "noodle", "italian"].forEach((k) => { BIZ_MENU[k] = BIZ_MENU.diner; });
     ["grocer", "general", "news", "deli"].forEach((k) => { BIZ_MENU[k] = BIZ_MENU.corner; });
@@ -46386,7 +46403,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
     const gunDirty = () => (g.heat || 0) > 0 || (g.wantedT || 0) > 0 || (g.prisonMode && g.pescaped && !g.ppapers);
     const gunUnder = () => (g.rep || 0) >= 100 || gunDirty();
     const gunPrice = (it) => price513(it[1] * (gunDirty() ? 2 : 1));
-    function gunOpt(it, n) { if (it[5] && !gunUnder()) return null;
+    function gunOpt(it, n) {
       const ic = wIconOf(it[4]), own = (g.rack || []).includes(it[4]) || g.p.wpn === it[4];
       return { id: "biz:buy:" + n, label: (it[5] || gunDirty() ? "UNDER THE COUNTER \u00b7 " : "") + it[0] + " \u00b7 $" + gunPrice(it) + (own ? " \u00b7 YOU HAVE ONE (ROUNDS)" : ""), icon: ic && PD_ART[ic] ? PD_ART[ic] : null }; }
     function gunGreeting() { if (g.who && g.who !== "lion" && !g.prisonMode && !g.detMode) return "\u201cHow old are you? Get out of here, kid.\u201d";
@@ -46408,7 +46425,6 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
         const L = (g.rack || []).filter((k) => WPN_AMMO[k]); if (!L.length && !(g.p.wpn && WPN_AMMO[g.p.wpn])) { g.bizSaid = "\u201cRounds for what?\u201d"; return; }
         g.p.cash -= it[1]; e.till += it[1]; for (const k of L) A[k] = WPN_AMMO[k]; if (g.p.wpn && WPN_AMMO[g.p.wpn]) g.p.ammo = WPN_AMMO[g.p.wpn];
         setHud((h) => ({ ...h, ammo: g.p.ammo })); g.bizSaid = "A box of rounds. Every gun you own is full. $" + g.p.cash.toLocaleString() + " left."; return; }
-      if (it[5] && !gunUnder()) return;
       const k = it[4], price = gunPrice(it);
       if ((g.p.cash || 0) < price) { g.bizSaid = "\u201cThat's $" + price + ". Come back with it.\u201d"; return; }
       g.p.cash -= price; e.till += price;
@@ -62017,7 +62033,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
           return { x, y, here: g.floor === hit.fi && Math.hypot(g.p.x - x, g.p.y - y) < 120 };
         })() });
         if (RUNNER_API.isOn() && !g.title) { g.job = null; g.pmission = null; g.call537 = null; if (g.runnerCopsOut) { g.heat = 0; g.wantedT = 0; g.copScene = null; g.copTimer = 0; g.police = null; g.policeMore = []; g.detectives = null; g.runnerCopsOut = 0; } } frameBody(now); RUNNER_API.arrestHold(g.p); if (RUNNER_API.isOn() && !g.title) RUNNER_API.hazeTick(!g.inside && !g.sewer); if (RUNNER_API.isOn() && !g.title && g.peds) RUNNER_API.keepYouthOut(g.peds); if (RUNNER_API.isOn() && !g.title && g.p && g.p.hp != null) { const hz = RUNNER_API.hazeLevel(); if (hz > 0 && g.p.hp > (g.p.maxHp || 100) * (1 - hz)) g.p.hp = (g.p.maxHp || 100) * (1 - hz); } /* LAYER 648: the haze caps health, like a debuff */ if (RUNNER_API.isOn() && !g.title && RUNNER_API.riding()) { g.grap = null; g.jump = null; g.roof = null; RUNNER_API.keepOut(g.p); } else if (RUNNER_API.isOn() && !g.title && g.mode === 'foot') RUNNER_API.keepOut(g.p); RUNNER_API.augments(canvasRef.current, g.title || g.inside ? null : g.traffic, g.title || g.inside ? null : g.peds, g.cam, !(g.title || g.inside || g.sewer)); RUNNER_API.figureAt(canvasRef.current, g.p.x, g.p.y, g.cam, g.p.vx, g.p.vy); /* LAYER 669: the hunters' alert and the hover sounds */ if (RUNNER_API.isOn() && !g.title) { const inHosp = !!(g.inside && g.inside.kind === "hospital"); const tg = g.inside ? doorPoint(g.inside) : [g.p.x, g.p.y]; RUNNER_API.hunterTick(tg[0], tg[1], inHosp); RUNNER_API.worldHud(canvasRef.current, g.cam, !g.inside); } else RUNNER_API.hunterReset(); RUNNER_API.hoverSoundTick(RUNNER_API.isOn() && !g.title && !g.inside, g.traffic); RUNNER_API.setVest(!!g.vestHave, !!g.vestOn, (patch) => Object.assign(g, patch));
-        RUNNER_API.setIndoors(g.inside || null, g.floor, (t) => !!SOLID_PROP[t]); RUNNER_API.setPhone(!!g.phoneOwned, () => setTimeout(() => { if (G.phoneWheel) G.phoneWheel(); }, 60));
+        RUNNER_API.setRack(g.rack || []); RUNNER_API.setIndoors(g.inside || null, g.floor, (t) => !!SOLID_PROP[t]); RUNNER_API.setPhone(!!g.phoneOwned, () => setTimeout(() => { if (G.phoneWheel) G.phoneWheel(); }, 60));
         RUNNER_API.setLaserChip(!!g.laserChip); RUNNER_API.setCash(g.p ? (g.p.cash || 0) : 0); if (RUNNER_API.isOn() && !g.inside && RUNNER_API.inLobby()) RUNNER_API.leaveLobby(g.p.x, g.p.y); if (RUNNER_API.isOn() && !g.inside) RUNNER_API.overlay(canvasRef.current); if (RUNNER_API.isOn() && g.inside && g.floor >= buildingPlans(g.inside).length - 1) RUNNER_API.roofIn(canvasRef.current, g.inside, g.cam); RUNNER_API.setArt(imgs.current); RUNNER_API.setAudio(() => audio.current); { const rc = RUNNER_API.rideCam(); if (rc) { g.cam.x = rc.x; g.cam.y = rc.y; } } RUNNER_API.arrestDraw(canvasRef.current); RUNNER_API.tvDraw(canvasRef.current); /* LAYER 730: the TV, over everything */ RUNNER_API.setCivs({ pick: pickCiv, draw: drawCivilian });  } catch (err) {
         g.frameCrash = String((err && err.message) || err); g.frameStack = String((err && err.stack) || "").slice(0, 600);
         g.frameCrashN = (g.frameCrashN || 0) + 1;
