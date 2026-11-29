@@ -8209,8 +8209,9 @@ function makeFloor(b, f, rnd) {
     // one carpet through the whole unit, because that is how a trailer is carpeted
     if (kind === "trailer") r.floorTex = "tx_tr_carpet";
     // the shops: a clothing store is carpeted through (you walk on it between the racks); the cyber shop is clean ivory tile, like a surgery
-    if (b.clothier) r.floorTex = "tx_studio_carpet";
-    if (b.cyber) r.floorTex = "tx_ivory_tile";
+    // each store brand has its own carpet (the two Threadbares are the same brand); the cyber shops are bare metal plate
+    if (b.clothier) r.floorTex = /THREADBARE/.test(b.name || "") ? "tx_carpet_tan" : /NEON/.test(b.name || "") ? "tx_carpet_blue" : "tx_studio_carpet";
+    if (b.cyber) r.floorTex = "tx_deckplate";
     /* Canvas, not marble: the old street overlay tiled it three across the building, so it
        carries its own tile size rather than taking the 604px marble scale. */
     if (kind === "gymfloor") { r.floorTex = "tx_gymfloor"; r.texTile = b.w / 3; }
@@ -8369,7 +8370,27 @@ function makeFloor(b, f, rnd) {
          everything of value is on the far side of glass -- which is what makes a smash-and-grab
          a different problem here than in the pawn shop next door. */
       case "jewel":
-        if (b.clothier) {   // a clothing store: jackets on a rail along the back wall, two round racks, a mannequin, a mirror, a fitting booth, shoes and the hat stand
+        if (b.clothier) {   // a clothing store: each brand lays its floor out differently (see below)
+          const brand = /THREADBARE/.test(b.name || "") ? "threadbare" : /NEON/.test(b.name || "") ? "neon" : "coat";
+          if (brand === "threadbare") {   // racks down both walls, the mannequin in the middle
+            P(q2.x0 + pad, q2.y0 + pad, 50, 90, "cl_rack_wall"); P(q2.x1 - pad - 50, q2.y0 + pad, 50, 90, "cl_rack_wall");
+            P(cx - 22, cy - 22, 44, 44, "cl_rack_round"); P(cx - 22, cy + 30, 34, 46, "cl_mannequin");
+            P(q2.x1 - pad - 40, q2.y1 - pad - 40, 40, 40, "cl_booth"); P(q2.x0 + pad, q2.y1 - pad - 40, 40, 40, "cl_shoes");
+            break;
+          }
+          if (brand === "neon") {   // the mirror wall at the back, round racks along the middle, the booth at the front
+            P(q2.x0 + pad, q2.y0 + pad, 120, 26, "cl_mirror"); P(q2.x1 - pad - 120, q2.y0 + pad, 120, 26, "cl_mirror");
+            P(cx - 60, cy - 6, 44, 44, "cl_rack_round"); P(cx + 16, cy - 6, 44, 44, "cl_rack_round");
+            P(q2.x1 - pad - 52, q2.y1 - pad - 52, 52, 52, "cl_booth"); P(q2.x0 + pad, q2.y1 - pad - 46, 40, 46, "cl_hats");
+            break;
+          }
+          // coat check: a long rail along the back wall, the hat stand and shoes at the front
+          P(q2.x0 + pad, q2.y0 + pad, Math.max(120, q2.x1 - q2.x0 - 2 * pad), 40, "cl_rack_wall");
+          P(cx - 24, cy + 10, 48, 48, "cl_mannequin"); P(q2.x0 + pad, q2.y1 - pad - 46, 40, 46, "cl_shoes");
+          P(q2.x1 - pad - 46, q2.y1 - pad - 46, 46, 46, "cl_hats");
+          break;
+        }
+        if (b.clothier && false) {   // (the old single layout, kept for reference)
           const rw = Math.min(Math.max(70, W2 * 0.4), 110);
           P(q2.x0 + pad, q2.y0 + pad, rw, rw * 0.78, "cl_rack_wall");
           P(q2.x1 - pad - rw, q2.y0 + pad, rw, rw * 0.78, "cl_rack_wall");
@@ -23616,7 +23637,7 @@ function PauseTabBody({ tab, padSel, acts, card }) {
       </div>
     );
   }
-  const opts = [['recon', 'RECON', 'the scan log'], ['save', 'SAVE GAME', 'write the game to this slot'], ['load', 'LOAD GAME', 'put back the last save'], ['quit', 'QUIT GAME', 'back to the title'], ['cash', 'CHEAT · ADD $5,000', 'for testing: tap as often as you like'], ['clothes', 'CHEAT · ALL CLOTHES', 'every jacket, shirt and hat: Y wheel > CLOTHES']];
+  const opts = [['recon', 'RECON', 'the scan log'], ['save', 'SAVE GAME', 'write the game to this slot'], ['load', 'LOAD GAME', 'put back the last save'], ['quit', 'QUIT GAME', 'back to the title'], ['cash', 'CHEAT · ADD $5,000', 'for testing: tap as often as you like'], ['clothes', 'CHEAT · ALL CLOTHES', 'every jacket, shirt and hat: Y wheel > CLOTHES'], ['travel', 'CHEAT · TRAVEL TO WAYPOINT', 'jump to the marked objective, on foot']];
   return (
     <div style={{ ...frame, flexDirection: 'column', width: 'min(60vw, 520px)' }} onClick={(e) => e.stopPropagation()}>
       <div style={head}>SYSTEM</div>
@@ -72269,6 +72290,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
               else if (id === "save") { G.saveFn && G.saveFn(); setMapOpen(false); }   // LAYER 717: the flash says it, and the pause menu closes back to the game
               else if (id === "load") { G.loadFn && G.loadFn(); }
               else if (id === "clothes") { RUNNER_API.giveClothes(); }
+              else if (id === "travel") { const g0 = G.current, wp = RUNNER_API.waypoint(); if (!wp) { if (g0) g0.pickupFlash = { nm: "NO WAYPOINT SET", t: 2 }; } else if (g0 && g0.p) { g0.inside = null; g0.floor = 0; g0.mode = "foot"; g0.p.x = wp.x + 40; g0.p.y = wp.y + 40; g0.pickupFlash = { nm: "CHEAT · TRAVEL TO WAYPOINT", t: 2 }; } }   // the travel cheat: straight to the objective
               else if (id === "cash") { const g0 = G.current; if (g0 && g0.p) { g0.p.cash = (g0.p.cash || 0) + 5000; g0.pickupFlash = { nm: "lift:CHEAT \u00b7 +$5,000", t: 2 }; } }   // the cheat: money, the menu stays open
               else if (id === "quit") { setMapOpen(false); setRnOn(false); if (G.current) G.current.title = true; setHud((h) => ({ ...h, title: true })); }
             } }} />}
