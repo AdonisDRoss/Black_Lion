@@ -6287,7 +6287,7 @@ const isCyberCell = (i, j) => CYBER_CELLS.some((c) => c.i === i && c.j === j);
 /* CLOTHING STORES: four, placed, each with its painted roof (asp: the roof art's width over its height). They sell the nine outfit pieces. */
 const CLOTHIER_CELLS = [
   { i: 4,  j: 8,  roof: "rf_cl_threadbare", asp: 1.478, name: "THREADBARE CLOTHIERS" },                 // the hood
-  { i: 7,  j: 15, roof: "rf_cl_neontailor", asp: 1.589, name: "NEON TAILOR CLOTHIERS" },               // neon flats
+  { i: 6,  j: 15, roof: "rf_cl_neontailor", asp: 1.589, name: "NEON TAILOR CLOTHIERS" },   // moved west, onto the marked lot across from the old spot               // neon flats
   { i: 10, j: 1,  roof: "rf_cl_coatcheck",  asp: 1.366, name: "COAT CHECK, LEATHER & LIGHT" },         // uptown
   { i: 4,  j: 13, roof: "rf_cl_threadbare", asp: 1.478, name: "THREADBARE CLOTHIERS" },                 // chinatown, the second branch
 ];
@@ -6682,6 +6682,10 @@ function crossStreet(x, y) {
 const PED_KEYS = ["ms", "ma", "mh", "fa", "fh"];
 const PED_REF_H = 211;                 // male-average source height = scale 1.0
 const PED_BASE_H = 43;                 // world height of a scale-1.0 ped
+/* ONE STANDARD PERSON. Everyone on foot is drawn at about the player's height: each outfit's own scale is kept only within
+   +/-10% of this (outfits used to run from about half to nearly twice the player). */
+const PERSON_H = 42;
+const normS = (v) => Math.max(0.9, Math.min(1.1, v || 1));
 
 const SKIN_TONES = [
   [245, 208, 178], [236, 192, 158], [222, 172, 134], [201, 148, 110], [176, 124, 90],
@@ -8204,6 +8208,9 @@ function makeFloor(b, f, rnd) {
     if (kind === "fis_hold") r.floorTex = "tx_concrete";
     // one carpet through the whole unit, because that is how a trailer is carpeted
     if (kind === "trailer") r.floorTex = "tx_tr_carpet";
+    // the shops: a clothing store is carpeted through (you walk on it between the racks); the cyber shop is clean ivory tile, like a surgery
+    if (b.clothier) r.floorTex = "tx_studio_carpet";
+    if (b.cyber) r.floorTex = "tx_ivory_tile";
     /* Canvas, not marble: the old street overlay tiled it three across the building, so it
        carries its own tile size rather than taking the 604px marble scale. */
     if (kind === "gymfloor") { r.floorTex = "tx_gymfloor"; r.texTile = b.w / 3; }
@@ -10234,6 +10241,8 @@ function settleDoor(b) {
   b.plans = null;
 }
 function faceDoor(b, lx0, ly0, lx1, ly1, rnd) {
+  // THE LAST CALL: the door is on the bottom wall, centred, as the painted roof shows it (side 2 = bottom)
+  if (b.kind === "bandvenue" || b.venue) { b.door = { side: 2, pos: 0.5 }; b.roofKey = "rf_venue"; return b; }
   const d = [b.y - ly0, lx1 - (b.x + b.w), ly1 - (b.y + b.h), b.x - lx0];
   let side = 0;
   for (let s = 1; s < 4; s++) if (d[s] < d[side]) side = s;
@@ -11521,6 +11530,9 @@ PD_ART.pr_phone_booth = "assets/city/pr_phone_booth.png"; PD_ART.fu_phone = "ass
 for (const k of ["rf_apartment", "rf_gun_store", "rf_cyber_shop", "rf_cl_threadbare", "rf_cl_neontailor", "rf_cl_coatcheck", "ap_pool", "ap_tree_big", "ap_tree_small", "ap_fountain"]) PD_ART[k] = "assets/city/" + k + ".png";
 for (const k of ["jk_french_long", "jk_french_short", "jk_biker", "jk_duster", "jk_mannequin", "sh_tee", "sh_mesh", "ht_fedora", "ht_beanie", "ht_visor"]) PD_ART["cl_" + k] = "assets/runner/clothes/" + k + "_icon.png";   // the outfit icons
 for (const k of ["cl_rack_round", "cl_rack_wall", "cl_mirror", "cl_booth", "cl_mannequin", "cl_shoes", "cl_hats"]) PD_ART[k] = "assets/city/" + k + ".png";   // the clothing store props
+for (const k of ["band_drums", "band_guitar_v", "band_bass", "band_keys", "band_sax", "band_singer"]) PD_ART[k] = "assets/city/" + k + ".png";   // the band (grey: tinted in code)
+PD_ART.rf_venue = "assets/city/rf_venue.png";
+PD_ART.vn_drumkit_img = new Image(); PD_ART.vn_drumkit_img.src = "assets/city/venue_drumkit.png";
 PD_ART.cy_bed = "assets/runner/cyber/surgery_bed.png"; PD_ART.cy_tray = "assets/runner/cyber/tray_instruments.png";   // the cyber shop rooms
 for (const k of ["int_apt_long_f0", "int_apt_long_f1", "int_apt_side_f0", "int_apt_side_f1", "int_gun_store", "int_happy_hippy"]) PD_ART[k] = "assets/interiors/" + k + ".png";
 for (const k of ["tx_pool_water", "tx_carpet_blue", "tx_carpet_tan"]) PD_ART[k] = "assets/tex/" + k + ".png";
@@ -15946,6 +15958,7 @@ const RUNNER_API = (function () {
     if (storyTalk()) return;   // LAYER 705: an informant or the doctor beside him
     if (PMB.inside) return;    // LAYER 709: in the bar the bike and the pack stay put
     if (runnerInside && secretNear()) { secretOpen(); return; }   // the secret stash, in the house
+    if (runnerInside && trySit()) return;
     if (runnerInside) { if (fromPad && worldActHook) worldActHook(); return; }   // LAYER 746: indoors, the bike, the cars, the bag and the stashes are outside things: only the building's own action runs
     const bxf = boxNear(); if (bxf) { boxPick(bxf); return; }   // a Game Box lying in the street
     if (secretNear()) { secretOpen(); return; }   // the secret stash: no prompt, you have to know
@@ -16319,7 +16332,22 @@ const RUNNER_API = (function () {
     car.y = clamp(car.y + (Math.sin(car.heading) * car.speed + Math.cos(car.heading) * latV) * dt, 40, SX(N) - 40);
     carHits(px0, py0);   // LAYER 725
   }
+  /* SITTING. A next to a chair in a room sits you down in it: you stay put until you move the stick, which stands you up. */
+  const SIT = { on: false, x: 0, y: 0 };
+  function trySit() {
+    if (!runnerInside || !walker.on) return false;
+    if (SIT.on) { SIT.on = false; return true; }
+    let props = [];
+    try { props = (buildingPlans(runnerInside)[0] || {}).props || []; } catch (e) { return false; }
+    let best = null, bd = 42;
+    for (const p of props) { if (p.t !== "chair") continue; const cx = p.x + p.w / 2, cy = p.y + p.h / 2, d = Math.hypot(walker.x - cx, walker.y - cy); if (d < bd) { bd = d; best = { x: cx, y: cy }; } }
+    if (!best) return false;
+    SIT.on = true; SIT.x = best.x; SIT.y = best.y; walker.x = best.x; walker.y = best.y;
+    say("YOU SIT DOWN. MOVE THE STICK TO STAND.", 2);
+    return true;
+  }
   function updateWalker(dt, pad) {
+    if (SIT.on) { walker.x = SIT.x; walker.y = SIT.y; if (Math.hypot(pad.x || 0, pad.y || 0) > 0.35) SIT.on = false; else return; }
     stepLying(dt); if (lying) return;   // LAYER 692: lying on the bag, he does not walk
     const sx = clamp(((keys.ArrowRight || keys.d || keys.D) ? 1 : 0) - ((keys.ArrowLeft || keys.a || keys.A) ? 1 : 0) + (Math.abs(pad.x) > 0.15 ? pad.x : 0), -1, 1);
     const sy = clamp(((keys.ArrowDown || keys.s || keys.S) ? 1 : 0) - ((keys.ArrowUp || keys.w || keys.W) ? 1 : 0) + (Math.abs(pad.y) > 0.15 ? pad.y : 0), -1, 1);
@@ -18466,11 +18494,16 @@ const RUNNER_API = (function () {
     ctx.fillStyle = '#e8d9b5'; ctx.font = '9px monospace'; ctx.textAlign = 'center'; ctx.fillText(label, x, by - 6);
     ctx.restore();
   }
+  /* THE SEATED POSE. Anything that sits draws through this: the figure is squashed to a seated height, dropped so its hips meet the seat,
+     and a little wider, the way a body folds into a chair from above. Use seatPose(x, y, drawFn) for any sitter. */
+  function seatPose(x, y, fn) {
+    ctx.save(); ctx.translate(x, y + 5); ctx.scale(1.08, 0.7); ctx.translate(-x, -y); fn(); ctx.restore();
+  }
   function drawSneakWalker(x, y) {
     const s = RUN_SNEAK ? 0.78 : 1, jh = jumpH();
     if (jh > 0) { ctx.save(); ctx.fillStyle = 'rgba(0,0,0,' + (0.32 - 0.16 * jh) + ')'; ctx.beginPath(); ctx.ellipse(x, y + 6, 15 * (1 - 0.25 * jh), 6 * (1 - 0.25 * jh), 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }   // the shadow stays on the ground
     ctx.save(); ctx.translate(x, y - 20 * jh); ctx.scale(s * (1 + 0.14 * jh), s * (1 + 0.14 * jh)); ctx.translate(-x, -y);   // the jump: up and a little bigger
-    drawWalker(x, y);
+    if (SIT.on) seatPose(x, y, () => drawWalker(x, y)); else drawWalker(x, y);
     ctx.restore();
     if (walker.on && (RUN_SNEAK || RUN_COVER > 0.02)) drawCoverMeter(x, y);
   }
@@ -31712,11 +31745,17 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
           const dk = pr.find((q) => q.t === "vn_main_stage"), kit = pr.find((q) => String(q.t).indexOf("vn_drumkit") === 0);
           if (dk) { gx0 = dk.x + dk.w * 0.26; gx1 = dk.x + dk.w * 0.74; gy = dk.y + dk.h * 0.66; ky = dk.y + dk.h * 0.40; kx = dk.x + dk.w * 0.50; }
           if (kit) { kx = kit.x + kit.w / 2; ky = kit.y + kit.h / 2; }
+          // the painted room: the kit and the stage sit where the picture draws them (fractions of the room)
+          { const R = b2; kx = R.x + R.w * 0.505; ky = R.y + R.h * 0.165; gx0 = R.x + R.w * 0.36; gx1 = R.x + R.w * 0.65; gy = R.y + R.h * 0.25; }
+          g.gig.kitRect = { x: b2.x + b2.w * 0.450, y: b2.y + b2.h * 0.084, w: b2.w * 0.102, h: b2.h * 0.162 };   // the cut kit, over the drummer
         } catch (e) { /* the old fractions stand */ }
         g.gig.band = [
           { x: kx, y: ky, role: "drums" },
           { x: gx0, y: gy, role: "guitar" },
           { x: gx1, y: gy, role: "bass" },
+          { x: kx - (gx1 - gx0) * 0.22, y: gy, role: "keys" },
+          { x: kx + (gx1 - gx0) * 0.22, y: gy, role: "sax" },
+          { x: kx, y: gy + 22, role: "singer" },
         ].map((m, i) => ({
           ...m, n,
           yt: "bd_" + n + "_" + m.role,
@@ -31733,9 +31772,17 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
       if (!sz || !sz.w) return;                     // plate not loaded yet: try again next frame
       c.tall = clamp(wantW / (sz.w * 0.9), 0.45, 2.4); c.big = true; c.sized = 1;   // big: skip the plate caps, the size is ours
     }
+    const BAND_IMGS = {}, BAND_TINTED = {};
+    let VENUE_IM = null; G.venueImg = () => { if (!VENUE_IM) { VENUE_IM = new Image(); VENUE_IM.src = "assets/city/venue_interior.png"; } return VENUE_IM; };
+    G.bandImg = (key) => { if (!BAND_IMGS[key]) { const im = new Image(); im.src = "assets/city/" + key + ".png"; BAND_IMGS[key] = im; } return BAND_IMGS[key]; };
+    // grey sprite -> the member's colour, cached: multiply the grey, keep the transparency
+    G.bandTinted = (key, col) => { const id = key + col; if (BAND_TINTED[id]) return BAND_TINTED[id]; const im = G.bandImg(key), c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext("2d"); x.drawImage(im, 0, 0); x.globalCompositeOperation = "multiply"; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height); x.globalCompositeOperation = "destination-in"; x.drawImage(im, 0, 0); BAND_TINTED[id] = c; return c; };
     function drawGig() {
       if (!g.gig) return;
       for (const m of g.gig.band || []) gigSize(m, 29);
+      // the crowd faces the stage: a small fixed vector toward the band's middle (under the walk threshold, so they stand)
+      if (g.gig.band && g.gig.band.length) { let bx = 0, by = 0; for (const m of g.gig.band) { bx += m.x; by += m.y; } bx /= g.gig.band.length; by /= g.gig.band.length;
+        for (const c of g.gig.crowd) { const dx = bx - c.x, dy = by - c.y, d = Math.hypot(dx, dy) || 1; c.vx = (dx / d) * 8; c.vy = (dy / d) * 8; } }
       for (const c of g.gig.crowd) gigSize(c, /^st_/.test(c.yt) ? 29 : 25);
       // blue wash from the rig, and the whole room pulses on the beat
       const pulse = 0.5 + 0.5 * Math.sin(g.gig.t * 4.2);
@@ -31744,7 +31791,21 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
       ctx.fillRect(b.x, b.y, b.w, b.h);
       ctx.fillStyle = `rgba(230,120,60,${0.05 + (1 - pulse) * 0.10})`;
       ctx.fillRect(b.x, b.y, b.w, b.h * 0.34);
+      const BAND_ART = { drums: "band_drums", guitar: "band_guitar_v", bass: "band_bass", keys: "band_keys", sax: "band_sax", singer: "band_singer" }, BAND_TINT = { drums: "#c9a24a", guitar: "#d96a3a", bass: "#5a9bd9", keys: "#9a7ad9", sax: "#d9b84a", singer: "#e06ad0" };
+      const bandCan = (k, col) => { const im = imgs.current[k] || (PD_ART[k] ? null : null); return im; };
+      g.gig.kitRect = g.gig.kitRect || null;
       for (const m of g.gig.band || []) {
+        // the new band sprites (grey, tinted per member); the old plate is the fallback
+        const key = BAND_ART[m.role], im = key && G.bandImg ? G.bandImg(key) : null;
+        if (im && im.complete && im.naturalWidth) {
+          const sway = Math.sin(m.anim * 0.9 + m.ph), bob = Math.abs(Math.sin(m.anim * 1.8 + m.ph)) * 1.6;
+          const h = PERSON_H * 1.6, w = h * (im.naturalWidth / im.naturalHeight);
+          const tc = G.bandTinted(key, BAND_TINT[m.role] || "#8a8f98");
+          drawShadow(m.x, m.y + 3, w * 0.36, w * 0.14, 0.3);
+          ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(sway * 0.035); ctx.drawImage(tc, -w / 2, -h * 0.82 - bob, w, h); ctx.restore();
+          if (m.role === "drums" && g.gig.kitRect && PD_ART.vn_drumkit_img && PD_ART.vn_drumkit_img.complete) { const kr = g.gig.kitRect; ctx.drawImage(PD_ART.vn_drumkit_img, kr.x, kr.y, kr.w, kr.h); }   // the kit over him: he sits behind it
+          continue;
+        }
         // facing the crowd, which is the opposite of the way the crowd is facing
         const sw = Math.abs(Math.sin(m.anim * 0.6 + m.ph)) * 2;
         drawShadow(m.x, m.y + 3, 9, 4, 0.3);
@@ -32676,7 +32737,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
       if (p.civ && drawCivilian(p.civ, p.x, p.y, p.vx, p.vy, (p.anim || 0) * 0.16)) return;
       const o = p.o;
       if (!outfitOK(o)) return;
-      const h = PED_BASE_H * o.scale * p.jit;
+      const h = PERSON_H * normS(o.scale) * p.jit;
       const w = h * (o.cw / o.ch);
       const fi = o.fmap[pedFrame(p)] ?? 0;
       const flip = Math.abs(p.vx) > Math.abs(p.vy) && p.vx < 0;
@@ -34560,7 +34621,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
       // pick the 4-frame group, then the frame within it
       const base = moving ? (walkFirst ? 0 : 4) : (walkFirst ? 4 : 0);
       const f = base + (Math.floor(t * (moving ? 8 : 2.4)) % 4);
-      const h = NPC_H * (scale || 1) * 1.25;
+      const h = PERSON_H * 1.3 * normS(scale);   // atlas actors: the same standard height as everyone else
       const w = h * (m.fw / NPC_H);
       drawShadow(x, y + 2, w * 0.34, w * 0.18, 0.34);
       ctx.drawImage(im, f * m.fw, d * NPC_H, m.fw, NPC_H, x - w / 2, y - h * 0.86, w, h);
@@ -39306,6 +39367,9 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
       const isDen = b.kind === "den";
       ctx.fillStyle = isDen ? PF("den_floor", "#2a2c2e") : PF("floor" + wtier, `hsl(${26 + b.tone * 20}, 12%, ${17 + b.tone * 6}%)`);
       ctx.fillRect(b.x, b.y, b.w, b.h);
+      /* THE LAST CALL, painted: the whole room (stage, bar, booths, back rooms, bathrooms, dance floor) is one picture,
+         laid over the footprint so it lines up with the room's walls. Only the venue uses it. */
+      const vIm = b.kind === "bandvenue" && G.venueImg && G.venueImg(); if (vIm && vIm.complete && vIm.naturalWidth) { ctx.drawImage(vIm, b.x, b.y, b.w, b.h); ctx.globalAlpha = alpha; return; }
       /* A civic roof plate, if this building has one. Drawn to the footprint so it is in
          proportion with everything else rather than whatever size the art happened to be. */
       /* Cabins. The pass gets its own roof and floor rather than the city's tar and lino --
@@ -42664,7 +42728,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
         const t = g.t * 4.5 + dcr.phase;
         const squash = 1 + Math.sin(t) * 0.12;
         const sway = Math.sin(t * 0.6) * 5;
-        const h = PED_BASE_H * o.scale / squash, w = h * (o.cw / o.ch) * squash;
+        const h = PERSON_H * normS(o.scale) / squash, w = h * (o.cw / o.ch) * squash;
         const fi = o.fmap["idle"] ?? 0;
         drawShadow(dcr.x + sway, dcr.y + 1, w * 0.28, w * 0.15, 0.3);
         ctx.save();
@@ -43562,7 +43626,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
       if (drawGangTop(m, state)) return;
       if (!outfitOK(m && m.o)) return;
       const o = m.o;
-      const h = PED_BASE_H * o.scale * m.jit, w = h * (o.cw / o.ch);
+      const h = PERSON_H * normS(o.scale) * m.jit, w = h * (o.cw / o.ch);
       const fi = o.fmap[kingFrame(m, state)] ?? 0;
       drawShadow(m.x, m.y + 1, w * 0.30, w * 0.16, 0.34);
       if (m.hp <= 0) {
@@ -43702,7 +43766,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
       if (drawActorTop("ems", actorRow("ems", u, u.ems || 0), u, u.state)) return;
       const o = u.o;
       if (!o.canvas || !o.canvas.width) return;
-      const h = PED_BASE_H * o.scale, w = h * (o.cw / o.ch);
+      const h = PERSON_H * normS(o.scale), w = h * (o.cw / o.ch);
       const fname = emsFrame(u);
       const fi = o.fmap[fname] ?? 0;
       const flip = Math.abs(u.vx) > Math.abs(u.vy) && u.vx < 0;
@@ -45323,7 +45387,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
       if (drawActorTop("cop", copRow(u), u, u.state)) return;
       if (!outfitOK(u && u.o)) return;
       const o = u.o;
-      const h = PED_BASE_H * o.scale * u.jit, w = h * (o.cw / o.ch);
+      const h = PERSON_H * normS(o.scale) * u.jit, w = h * (o.cw / o.ch);
       const fi = o.fmap[copFrame(u)] ?? 0;
       const flip = Math.abs(u.vx) > Math.abs(u.vy) && u.vx < 0;
       const bob = Math.hypot(u.vx, u.vy) > 20 ? Math.abs(Math.sin(u.anim)) * 1.4 : 0;
@@ -45785,7 +45849,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
       if (u.lead && drawNpcActor("mk_malc", u.x, u.y, u.vx, u.vy, (u.anim || 0) * 0.14, 1)) return;
       const o = u.o;
       if (!o.canvas || !o.canvas.width) return;
-      const h = PED_BASE_H * o.scale * u.jit, w = h * (o.cw / o.ch);
+      const h = PERSON_H * normS(o.scale) * u.jit, w = h * (o.cw / o.ch);
       const fi = o.fmap[detFrame(u)] ?? 0;
       const flip = Math.abs(u.vx) > Math.abs(u.vy) && u.vx < 0;
       const bob = Math.hypot(u.vx, u.vy) > 16 ? Math.abs(Math.sin(u.anim)) * 1.3 : 0;
@@ -56783,7 +56847,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
       if (a.npc && drawNpcActor(a.npc, a.x, a.y, a.vx || 0, a.vy || 0, (a.anim || 0) * 0.14, a.jit || 1)) return;
       const o = a.o;
       if (!outfitOK(o)) return;
-      const h = PED_BASE_H * o.scale * (a.jit || 1);
+      const h = PERSON_H * normS(o.scale) * (a.jit || 1);
       const w = h * (o.cw / o.ch);
       const fi = o.fmap[frame] ?? 0;
       const flipA = !rot && Math.abs(a.vx) > Math.abs(a.vy) && a.vx < 0;
