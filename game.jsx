@@ -16431,9 +16431,9 @@ const RUNNER_API = (function () {
   // the engine turns over: a low note climbs and settles, with a rasp, when a car you have hot-wired starts
   /* THE X BUTTON. On foot: a TAP is a jump, a HOLD (about half a second) calls the bike. In a car or on a bike: a TAP is the horn. In a cop
      car: a HOLD turns the sirens on, and another hold turns them off. */
-  const XB = { t: 0, on: false, fired: false }, JUMP = { until: 0, cd: 0 }, SIREN = { on: false, osc: null, lfo: null, gn: null };
+  const XB = { t: 0, on: false, fired: false }, JUMP = { until: 0, cd: 0, amp: 1 }, SIREN = { on: false, osc: null, lfo: null, gn: null };
   function isCopCar(c) { return /police|patrol|FIS/i.test(CAR_NAMES[c && c.sprite] || ''); }
-  function doJump() { if (!walker.on || lobby || lying || PSTUN.t > 0) return; const nw = performance.now(); if (nw < JUMP.cd) return; JUMP.until = nw + 540; JUMP.cd = nw + 800; TUT.jumps++; }
+  function doJump() { if (!walker.on || lobby || lying || PSTUN.t > 0) return; const nw = performance.now(); if (nw < JUMP.cd) return; JUMP.amp = 1 + 0.6 * cybN('legL', 'legR'); JUMP.until = nw + 540 * (1 + 0.25 * cybN('legL', 'legR')); JUMP.cd = nw + 800; TUT.jumps++; }   // the leg actuators: a higher, longer jump
   function jumpH() { const l = JUMP.until - performance.now(); return l <= 0 ? 0 : Math.sin((1 - l / 540) * Math.PI); }
   function honk(long) {
     try {
@@ -18502,7 +18502,7 @@ const RUNNER_API = (function () {
   function drawSneakWalker(x, y) {
     const s = RUN_SNEAK ? 0.78 : 1, jh = jumpH();
     if (jh > 0) { ctx.save(); ctx.fillStyle = 'rgba(0,0,0,' + (0.32 - 0.16 * jh) + ')'; ctx.beginPath(); ctx.ellipse(x, y + 6, 15 * (1 - 0.25 * jh), 6 * (1 - 0.25 * jh), 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }   // the shadow stays on the ground
-    ctx.save(); ctx.translate(x, y - 20 * jh); ctx.scale(s * (1 + 0.14 * jh), s * (1 + 0.14 * jh)); ctx.translate(-x, -y);   // the jump: up and a little bigger
+    ctx.save(); ctx.translate(x, y - 20 * jh * JUMP.amp); ctx.scale(s * (1 + 0.14 * jh), s * (1 + 0.14 * jh)); ctx.translate(-x, -y);   // the jump: up and a little bigger
     if (SIT.on) seatPose(x, y, () => drawWalker(x, y)); else drawWalker(x, y);
     ctx.restore();
     if (walker.on && (RUN_SNEAK || RUN_COVER > 0.02)) drawCoverMeter(x, y);
@@ -19492,11 +19492,11 @@ const RUNNER_API = (function () {
     const dx = w / 2 + LOT_GAP, dy = h / 2 + LOT_GAP;
     lotSpots = {
       box: { x: cx - dx - w / 2 - 12, y: cy - dy - h / 2 - 12, w: 2 * (dx + w / 2) + 24, h: 2 * (dy + h / 2) + 24 },
-      team: { x: cx - dx, y: cy - dy, w, h, car: 'car_cars_39e0f112_1' },   // the teammate's car, parked
+      team: { x: cx - dx, y: cy - dy, w, h, car: 'car_cars_6093fd94_1' },   // the teammate's car, parked: a ground car (was a hover-style sedan)   // the teammate's car, parked
       you: { x: cx - dx, y: cy + dy, w, h, car: null },                      // the runner's spot
       free: [{ x: cx + dx, y: cy - dy, w, h, car: null }, { x: cx + dx, y: cy + dy, w, h, car: null }],   // the other two: free
     };
-    if (!teamCarV) teamCarV = { home: { x: lotSpots.team.x, y: lotSpots.team.y }, x: lotSpots.team.x, y: lotSpots.team.y, z: 0, heading: Math.PI, speed: 0, lean: 0, mode: 'ground', sprite: CAR_FILES.indexOf('cars_39e0f112_1') };   // LAYER 723
+    if (!teamCarV) teamCarV = { home: { x: lotSpots.team.x, y: lotSpots.team.y }, x: lotSpots.team.x, y: lotSpots.team.y, z: 0, heading: Math.PI, speed: 0, lean: 0, mode: 'ground', sprite: CAR_FILES.indexOf('cars_6093fd94_1') };   // LAYER 723: a ground car   // LAYER 723
   }
   // LAYER 780: the spot under (x, y): { k, s } for the teammate's, the runner's, or one of the two free spots
   function lotSpotAt(x, y) {
@@ -23436,8 +23436,16 @@ const RUN_CAT_DESC = { weapons: 'Guns and the like. Drawn from the wheel.', equi
 const CYBER_SLOTS = [['head', 'HEAD', 50, 9], ['chest', 'CHEST', 50, 32], ['spine', 'SPINE', 50, 46], ['armL', 'L ARM', 10, 36], ['armR', 'R ARM', 90, 36],
   ['handL', 'L HAND', 6, 60], ['handR', 'R HAND', 94, 60], ['legL', 'L LEG', 34, 80], ['legR', 'R LEG', 66, 80]];
 // the runner's body with nine cyber squares, one at each part that takes a part. The outline is a drawn placeholder until the art is in.
+// the nine parts, by body slot. head is the eyes. name, what it does, and the runner's id for it (RUNNER_API.hasCyber)
+const CYBER_PARTS_UI = {
+  head: ['CYBER EYES', 'LASER RANGE +30%', 'eyes'], chest: ['CHEST PLATE', 'TAKE 20% LESS DAMAGE', 'chest'], spine: ['SPINAL LINK', 'STUNS ON YOU LAST HALF AS LONG', 'spine'],
+  armL: ['L ARM SERVO', 'LASER RECOVERS 12% FASTER', 'armL'], armR: ['R ARM SERVO', 'LASER RECOVERS 12% FASTER', 'armR'],
+  handL: ['L HAND MODS', 'YOUR STUNS LAST 25% LONGER', 'handL'], handR: ['R HAND MODS', 'YOUR STUNS LAST 25% LONGER', 'handR'],
+  legL: ['L LEG ACTUATOR', 'WALK 8% FASTER, JUMP HIGHER', 'legL'], legR: ['R LEG ACTUATOR', 'WALK 8% FASTER, JUMP HIGHER', 'legR'] };
 function CyberBody() {
-  const [ol, setOl] = useState(null);   // LAYER 702: the outline art: null while it loads, true once the PNG is in, false if it is missing
+  const [ol, setOl] = useState(null);
+  const [pick, setPick] = useState(null);   // the slot you selected on the body
+  const part = pick ? CYBER_PARTS_UI[pick] : null, fitted = part ? !!(RUNNER_API.hasCyber && RUNNER_API.hasCyber(part[2])) : false;   // LAYER 702: the outline art: null while it loads, true once the PNG is in, false if it is missing
   return (
     <div style={{ position: 'relative', width: 240, height: 480, flexShrink: 0 }}>
       <svg viewBox="0 0 200 400" width="240" height="480" style={{ position: 'absolute', left: 0, top: 0, display: ol === true ? 'none' : 'block' }}>
@@ -23454,12 +23462,19 @@ function CyberBody() {
       <img src="assets/runner/cyber/body_outline.png" alt="" onLoad={() => setOl(true)} onError={() => setOl(false)}
         style={{ position: 'absolute', left: 0, top: 0, width: 240, height: 480, display: ol === true ? 'block' : 'none' }} />
       {CYBER_SLOTS.map(([k, nm, x, y]) => (
-        <div key={k} data-cyber={k} title={nm}
-          style={{ position: 'absolute', left: x + '%', top: y + '%', width: 26, height: 26, transform: 'translate(-50%,-50%)', border: '1px solid #e8c46a', background: 'rgba(8,8,12,0.7)', boxSizing: 'border-box' }}>
+        <div key={k} data-cyber={k} title={nm} onClick={() => setPick(k === pick ? null : k)}
+          style={{ position: 'absolute', left: x + '%', top: y + '%', width: 26, height: 26, transform: 'translate(-50%,-50%)', border: '1px solid ' + (pick === k ? '#6ef0ff' : '#e8c46a'), background: fitted && CYBER_PARTS_UI[k] && RUNNER_API.hasCyber && RUNNER_API.hasCyber(CYBER_PARTS_UI[k][2]) ? 'rgba(110,240,255,0.35)' : 'rgba(8,8,12,0.7)', boxSizing: 'border-box', cursor: 'pointer' }}>
           <span style={{ position: 'absolute', top: '50%', transform: 'translateY(-50%)', fontSize: 9, color: '#9a9486', whiteSpace: 'nowrap', letterSpacing: '0.08em',
             ...(x < 50 ? { right: 'calc(100% + 6px)' } : { left: 'calc(100% + 6px)' }) }}>{nm}</span>
         </div>
       ))}
+      {part && (
+        <div style={{ position: 'absolute', left: 250, top: 0, width: 230, padding: '10px 12px', border: '1px solid #6ef0ff', background: 'rgba(8,8,12,0.85)', fontFamily: 'monospace', color: '#e8e8f0' }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: '#6ef0ff', letterSpacing: '0.08em' }}>{part[0]}</div>
+          <div style={{ fontSize: 11, color: '#c9c2b0', marginTop: 6 }}>{part[1]}</div>
+          <div style={{ fontSize: 11, marginTop: 10, color: fitted ? '#8dffc0' : '#9a9486' }}>{fitted ? 'FITTED' : 'NOT FITTED. A SURGEON FITS IT AT THE SEWER CLINIC OR A CYBER SHOP.'}</div>
+        </div>
+      )}
     </div>
   );
 }
@@ -61969,9 +61984,9 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
           const x = (hit.r.x0 + hit.r.x1) / 2, y = (hit.r.y0 + hit.r.y1) / 2;
           return { x, y, here: g.floor === hit.fi && Math.hypot(g.p.x - x, g.p.y - y) < 120 };
         })() });
-        if (RUNNER_API.isOn() && !g.title) { g.job = null; g.pmission = null; g.call537 = null; if (g.runnerCopsOut) { g.heat = 0; g.wantedT = 0; g.copScene = null; g.copTimer = 0; g.police = null; g.policeMore = []; g.detectives = null; g.runnerCopsOut = 0; } } frameBody(now); RUNNER_API.arrestHold(g.p); if (RUNNER_API.isOn() && !g.title) RUNNER_API.hazeTick(!g.inside && !g.sewer); if (RUNNER_API.isOn() && !g.title && g.peds) RUNNER_API.keepYouthOut(g.peds); if (RUNNER_API.isOn() && !g.title && g.p && g.p.hp != null) { const hz = RUNNER_API.hazeLevel(); if (hz > 0 && g.p.hp > (g.p.maxHp || 100) * (1 - hz)) g.p.hp = (g.p.maxHp || 100) * (1 - hz); } /* LAYER 648: the haze caps health, like a debuff */ if (RUNNER_API.isOn() && !g.title && RUNNER_API.riding()) { g.grap = null; g.jump = null; g.roof = null; RUNNER_API.keepOut(g.p); } else if (RUNNER_API.isOn() && !g.title && g.mode === 'foot') RUNNER_API.keepOut(g.p); RUNNER_API.figureAt(canvasRef.current, g.p.x, g.p.y, g.cam, g.p.vx, g.p.vy); /* LAYER 669: the hunters' alert and the hover sounds */ if (RUNNER_API.isOn() && !g.title) { const inHosp = !!(g.inside && g.inside.kind === "hospital"); const tg = g.inside ? doorPoint(g.inside) : [g.p.x, g.p.y]; RUNNER_API.hunterTick(tg[0], tg[1], inHosp); RUNNER_API.worldHud(canvasRef.current, g.cam, !g.inside); } else RUNNER_API.hunterReset(); RUNNER_API.hoverSoundTick(RUNNER_API.isOn() && !g.title && !g.inside, g.traffic); RUNNER_API.setVest(!!g.vestHave, !!g.vestOn, (patch) => Object.assign(g, patch));
+        if (RUNNER_API.isOn() && !g.title) { g.job = null; g.pmission = null; g.call537 = null; if (g.runnerCopsOut) { g.heat = 0; g.wantedT = 0; g.copScene = null; g.copTimer = 0; g.police = null; g.policeMore = []; g.detectives = null; g.runnerCopsOut = 0; } } frameBody(now); RUNNER_API.arrestHold(g.p); if (RUNNER_API.isOn() && !g.title) RUNNER_API.hazeTick(!g.inside && !g.sewer); if (RUNNER_API.isOn() && !g.title && g.peds) RUNNER_API.keepYouthOut(g.peds); if (RUNNER_API.isOn() && !g.title && g.p && g.p.hp != null) { const hz = RUNNER_API.hazeLevel(); if (hz > 0 && g.p.hp > (g.p.maxHp || 100) * (1 - hz)) g.p.hp = (g.p.maxHp || 100) * (1 - hz); } /* LAYER 648: the haze caps health, like a debuff */ if (RUNNER_API.isOn() && !g.title && RUNNER_API.riding()) { g.grap = null; g.jump = null; g.roof = null; RUNNER_API.keepOut(g.p); } else if (RUNNER_API.isOn() && !g.title && g.mode === 'foot') RUNNER_API.keepOut(g.p); RUNNER_API.augments(canvasRef.current, g.title || g.inside ? null : g.traffic, g.title || g.inside ? null : g.peds, g.cam, !(g.title || g.inside || g.sewer)); RUNNER_API.figureAt(canvasRef.current, g.p.x, g.p.y, g.cam, g.p.vx, g.p.vy); /* LAYER 669: the hunters' alert and the hover sounds */ if (RUNNER_API.isOn() && !g.title) { const inHosp = !!(g.inside && g.inside.kind === "hospital"); const tg = g.inside ? doorPoint(g.inside) : [g.p.x, g.p.y]; RUNNER_API.hunterTick(tg[0], tg[1], inHosp); RUNNER_API.worldHud(canvasRef.current, g.cam, !g.inside); } else RUNNER_API.hunterReset(); RUNNER_API.hoverSoundTick(RUNNER_API.isOn() && !g.title && !g.inside, g.traffic); RUNNER_API.setVest(!!g.vestHave, !!g.vestOn, (patch) => Object.assign(g, patch));
         RUNNER_API.setIndoors(g.inside || null, g.floor, (t) => !!SOLID_PROP[t]); RUNNER_API.setPhone(!!g.phoneOwned, () => setTimeout(() => { if (G.phoneWheel) G.phoneWheel(); }, 60));
-        RUNNER_API.setLaserChip(!!g.laserChip); RUNNER_API.setCash(g.p ? (g.p.cash || 0) : 0); if (RUNNER_API.isOn() && !g.inside && RUNNER_API.inLobby()) RUNNER_API.leaveLobby(g.p.x, g.p.y); if (RUNNER_API.isOn() && !g.inside) RUNNER_API.overlay(canvasRef.current); if (RUNNER_API.isOn() && g.inside && g.floor >= buildingPlans(g.inside).length - 1) RUNNER_API.roofIn(canvasRef.current, g.inside, g.cam); RUNNER_API.setArt(imgs.current); RUNNER_API.setAudio(() => audio.current); { const rc = RUNNER_API.rideCam(); if (rc) { g.cam.x = rc.x; g.cam.y = rc.y; } } RUNNER_API.arrestDraw(canvasRef.current); RUNNER_API.tvDraw(canvasRef.current); /* LAYER 730: the TV, over everything */ RUNNER_API.setCivs({ pick: pickCiv, draw: drawCivilian }); RUNNER_API.augments(canvasRef.current, g.title || g.inside ? null : g.traffic, g.title || g.inside ? null : g.peds, g.cam, !(g.title || g.inside || g.sewer)); } catch (err) {
+        RUNNER_API.setLaserChip(!!g.laserChip); RUNNER_API.setCash(g.p ? (g.p.cash || 0) : 0); if (RUNNER_API.isOn() && !g.inside && RUNNER_API.inLobby()) RUNNER_API.leaveLobby(g.p.x, g.p.y); if (RUNNER_API.isOn() && !g.inside) RUNNER_API.overlay(canvasRef.current); if (RUNNER_API.isOn() && g.inside && g.floor >= buildingPlans(g.inside).length - 1) RUNNER_API.roofIn(canvasRef.current, g.inside, g.cam); RUNNER_API.setArt(imgs.current); RUNNER_API.setAudio(() => audio.current); { const rc = RUNNER_API.rideCam(); if (rc) { g.cam.x = rc.x; g.cam.y = rc.y; } } RUNNER_API.arrestDraw(canvasRef.current); RUNNER_API.tvDraw(canvasRef.current); /* LAYER 730: the TV, over everything */ RUNNER_API.setCivs({ pick: pickCiv, draw: drawCivilian });  } catch (err) {
         g.frameCrash = String((err && err.message) || err); g.frameStack = String((err && err.stack) || "").slice(0, 600);
         g.frameCrashN = (g.frameCrashN || 0) + 1;
         // straight to React: the HUD payload lives inside the tick that just died, so
