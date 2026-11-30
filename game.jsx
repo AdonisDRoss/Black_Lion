@@ -22349,7 +22349,7 @@ const RUNNER_API = (function () {
         out.push({ label: c.name, sub: slot.toUpperCase() + (on ? ' · ON · PICK TO TAKE OFF' : ' · PICK TO WEAR'), icon: PD_ART['cl_' + id] || null, id: 'gear:cl:' + id }); }
       out.push(back('top')); return out;
     }
-    if (cat === 'weapons') return [...laserItems(), ...(RUNNER_RACK.list || []).map((k) => SPECIAL[k] ? { label: SPECIAL[k].name, sub: RUNNER_EQUIP === k ? 'IN HAND' : 'OWNED · PICK TO HOLD IT', icon: null, id: 'wpn:' + k } : { label: (G.gunName ? G.gunName(k) : k.toUpperCase()), sub: 'OWNED · PICK TO HOLD IT', icon: null, id: 'gun:' + k }), ...(RUNNER_EQUIP ? [{ label: 'PISTOL', sub: 'PUT THE FUTURE WEAPON AWAY', icon: null, id: 'wpn:none' }] : []), back('top')];
+    if (cat === 'weapons') return [...laserItems(), ...(RUNNER_RACK.list || []).map((k) => SPECIAL[k] ? { label: SPECIAL[k].name, sub: RUNNER_EQUIP === k ? 'IN HAND' : 'OWNED · PICK TO HOLD IT', icon: null, id: 'wpn:' + k } : { label: (window.LION_GUN ? window.LION_GUN.name(k) : k.toUpperCase()), sub: 'OWNED · PICK TO HOLD IT', icon: null, id: 'gun:' + k }), ...(RUNNER_EQUIP ? [{ label: 'PISTOL', sub: 'PUT THE FUTURE WEAPON AWAY', icon: null, id: 'wpn:none' }] : []), back('top')];
     if (cat === 'equipment') {
       const out = [];
       if (packOn) out.push({ label: packOff ? 'PUT ON BACKPACK' : 'TAKE OFF BACKPACK', sub: PACK_KIND[packOn].name + (packOff ? ' · OFF, NOT SHOWING' : ' · ON YOUR BACK'), icon: PD_ART['pk_' + packOn] || null, id: 'gear:pack' });
@@ -22464,7 +22464,7 @@ const RUNNER_API = (function () {
     else if (k === 'phone') { if (!phoneOwned) return; if (phoneHook) phoneHook(); }
     else if (k === 'hover') { if (hoverOwned) callHoverBike(); }
     else if (k.startsWith('wpn:')) { RUNNER_EQUIP = k.slice(4) === 'none' ? null : k.slice(4); say(RUNNER_EQUIP ? SPECIAL[RUNNER_EQUIP].name + ' IN HAND. RB FIRES IT.' : 'PISTOL IN HAND.', 3); }
-    else if (k.startsWith('gun:')) { if (G.pickGun) G.pickGun(k.slice(4)); say((G.gunName ? G.gunName(k.slice(4)) : 'GUN') + ' IN HAND. IN THE RUNNER THE PISTOL IS THE LASER.', 3); }
+    else if (k.startsWith('gun:')) { const LG = window.LION_GUN; if (LG) LG.pick(k.slice(4)); say((LG ? LG.name(k.slice(4)) : 'GUN') + ' IN HAND. IN THE RUNNER THE PISTOL IS THE LASER.', 3); }
     else if (k === 'box') { if (boxOwned && boxHook) boxHook(); }
     else if (k === 'mask') { if (!gasOwned) return; setMask(!mask); say(mask ? 'GAS MASK ON.' : 'GAS MASK OFF.', 3); }
     else if (k === 'bag') { if (!sleepOwned || lying) return; if (sleepDown) pickBag(); else putBag(); }   // LAYER 692: not while he lies on it
@@ -46466,6 +46466,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
     };
     G.loadGuns = (list) => { const g0 = G.current; if (g0) { g0.rack = (g0.rack || []).concat(list.filter((k) => !(g0.rack || []).includes(k))); } };
     G.gunName = (k) => { const e = BIZ_MENU.guns.find((q) => q[4] === k); return e ? e[0] : String(k).toUpperCase(); };
+    window.LION_GUN = { name: (k) => G.gunName(k), pick: (k) => G.pickGun && G.pickGun(k) };   // the bridge the Runner's wheel uses (G itself is not in its scope)
     G.pickGun = (k) => { const g0 = G.current; if (!g0 || !g0.p || !(g0.rack || []).includes(k)) return; const A0 = (g0.ammoBy = g0.ammoBy || {}); if (g0.p.wpn && g0.p.wpn !== k) A0[g0.p.wpn] = g0.p.ammo; g0.p.wpn = k; g0.p.ammo = A0[k] || WPN_AMMO[k] || 6; g0.p.holstered = false; };
     ["pub", "tavern"].forEach((k) => { BIZ_MENU[k] = BIZ_MENU.bar; });
     ["pizza", "chicken", "soul", "taqueria", "noodle", "italian"].forEach((k) => { BIZ_MENU[k] = BIZ_MENU.diner; });
