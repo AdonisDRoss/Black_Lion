@@ -4224,11 +4224,68 @@ PD_ART.clinic_room = "assets/runner/cyber/clinic_sewer_room.png";
 
 /* ===== HUNTER ENTRANCE (a cutscene): the host introduces the hunter, the hunter walks the hall, the car takes them out ===== */
 const HUNT_ENT = { el: null, timers: [], busy: false };
-// the hunter roster. Placeholders until the real bios, portraits and weapons come in.
+// THE HUNTERS (from the dossiers). Each one's lines run host, hunter, host, hunter... The portrait is assets/hunters/<id>_portrait.png.
 const HUNTER_ROSTER = [
-  { id: "h1", name: "DANA VOSS", weapon: "SNUB-NOSE .38", style: "CAUTIOUS. WAITS FOR THE NIGHT.", hometown: "PORT KELSEY", portrait: "assets/hunters/h1_portrait.png" },
-  { id: "h2", name: "MARCUS HALE", weapon: "PUMP SHOTGUN", style: "LOUD. COMES THROUGH THE DOOR.", hometown: "STILLWATER", portrait: "assets/hunters/h2_portrait.png" },
+  { id: "lockjaw", kit: "lockjaw", name: "MERCER DANE", role: "HEAVY-JAWED BRAWLER", weapon: "BRASS KNUCKLES, STEEL BOOTS", style: "HEAVY CLOSE-QUARTERS SLUGGER. RAMS AND TACKLES.", hometown: "IRONWORKS DISTRICT, SECTOR 4", vehicle: "THE SLAG-HAULER", vehType: "ARMORED FLATBED RAM TRUCK", lines: [
+    ["HOST", "Lockjaw. Sit before you break the chair."], ["HUNTER", "I don't sit. I wait standing up."],
+    ["HOST", "What do you expect out there?"], ["HUNTER", "Pain. Mostly the kind I hand out."],
+    ["HOST", "Your last ring fight. How did it end?"], ["HUNTER", "I broke a man's jaw. That's how it ends."],
+    ["HOST", "Steel boots and brass knuckles. You hit hard."], ["HUNTER", "I hit until nothing moves."],
+    ["HOST", "The runner sidesteps. Quick on his feet."], ["HUNTER", "Then I'll tackle him into a wall."],
+    ["HOST", "The Slag-Hauler is in the garage, ram bumper and all."], ["HUNTER", "Ram first. Questions later."],
+    ["HOST", "Don't flatten civilians on the way out."], ["HUNTER", "They get out of the way. Or they don't."] ] },
+  { id: "ruth", kit: "ruth", name: "RUTH OKONKWO-HALE", role: "CALM TRACKER", weapon: "TRANQUILIZER SIDEARM", style: "CALCULATED SIGHTLINE CONTROL. READS THE PATTERN.", hometown: "OLD RAIL YARD / OVERPASS SETTLEMENT", vehicle: "THE NEEDLE EYE", vehType: "MICRO-TRACKING POD-ROVER", lines: [
+    ["HOST", "Ruth. Pull up a stool. The coffee is bad."], ["HUNTER", "I'll stand. Standing keeps the sightlines clean."],
+    ["HOST", "What do you expect out there?"], ["HUNTER", "Patterns. People are predictable under pressure."],
+    ["HOST", "Your scanner pack. How far does it reach?"], ["HUNTER", "Far enough to find him in the rain."],
+    ["HOST", "The runner has friends now."], ["HUNTER", "Friends leave footprints. I read footprints."],
+    ["HOST", "The Needle Eye is waiting in the garage."], ["HUNTER", "Then it's a quiet day for a quiet hunt."],
+    ["HOST", "Don't get seen on the overpass."], ["HUNTER", "I've never been seen. That's the trick."] ] },
+  { id: "vince", kit: "vince", name: "VINCE TALLANT", role: "QUIET MARKSMAN", weapon: "BOLT-ACTION RIFLE, BACKUP PISTOL", style: "LONG-RANGE AMBUSH. CONTROLS THE FIRE LANE.", hometown: "NORTH RIDGE TIMBER & RESERVOIR", vehicle: "THE OVERWATCH", vehType: "TRACKED HEAVY TANK / SNIPER PLATFORM", lines: [
+    ["HOST", "Vince. You don't have to talk."], ["HUNTER", "Good. I won't."],
+    ["HOST", "What do you expect out there?"], ["HUNTER", "Nothing. I expect the shot."],
+    ["HOST", "Your rifle. Are you ready?"], ["HUNTER", "The bolt is oiled. The fog is thick."],
+    ["HOST", "The runner walks into rooms."], ["HUNTER", "Rooms have windows."],
+    ["HOST", "The Overwatch is slow, Vince."], ["HUNTER", "Slow is fine when nothing gets away."],
+    ["HOST", "Ridge and reservoir hunts, then the city."], ["HUNTER", "Let him come to me." ] ] },
+  { id: "dana", kit: "dana", name: "DANA QUILL", role: "COOL DRIVER", weapon: "SAWED-OFF SCATTERGUN, PRESSURE TANK RIG", style: "HIGH-MOBILITY HIT-AND-RUN. RAPID COMBOS.", hometown: "SOUTHWAY EXPRESSWAY & REFINERY FLATS", vehicle: "THE REDLINE HAZARD", vehType: "CUSTOM TURBO PURSUIT COUPE", lines: [
+    ["HOST", "Dana. Quick question: are you ready?"], ["HUNTER", "Ready is a speed, not a state."],
+    ["HOST", "What do you expect out there?"], ["HUNTER", "Open road, cold air, and a runner who should have stayed home."],
+    ["HOST", "The Redline Hazard has nitrous."], ["HUNTER", "Then the expressway is my track."],
+    ["HOST", "Don't blow the car on the first corner."], ["HUNTER", "I don't blow corners. I take them."],
+    ["HOST", "The runner keeps running."], ["HUNTER", "Then I'll catch him at the exit."],
+    ["HOST", "Wait for the signal. Then go."], ["HUNTER", "Signal's green. I'm gone."] ] },
+  { id: "sully", kit: "sully", name: "SULLY BRANDT", role: "RETIRED BEAT COP", weapon: "SNUB-NOSE REVOLVER, HEAVY BATON", style: "CLOSE-UP POLICE TACTICS. BATON COUNTER-PUNCHES.", hometown: "HARBOR PRECINCT / DOCKSIDE WARD", vehicle: "HARBOR 99", vehType: "DE-BADGED PRECINCT INTERCEPTOR", lines: [
+    ["HOST", "Sully. Sit down, you're making the room nervous."], ["HUNTER", "I've sat on worse benches."],
+    ["HOST", "What do you expect out there?"], ["HUNTER", "Stubborn people and a bad night."],
+    ["HOST", "You stripped your badge. Why come back?"], ["HUNTER", "They took the badge. Not the habits."],
+    ["HOST", "Harbor 99 is waiting in the garage."], ["HUNTER", "A cruiser with no badge. Good."],
+    ["HOST", "Don't start a pileup out there."], ["HUNTER", "Pileups are for amateurs. I push him into a dock."] ] },
+  { id: "silk", kit: "silk", name: "SILK", role: "GHOST / INFILTRATOR", weapon: "FOLDING KNIFE, SILENT DARTS", style: "STEALTH AND EVASION. RAPID CLOSE-RANGE BLADE.", hometown: "UNKNOWN (LOWER GLASSWORKS)", vehicle: "THE PHANTOM BLADE", vehType: "STEALTH SPORT MOTORCYCLE", lines: [
+    ["HOST", "Silk. We never saw you come in."], ["HUNTER", "Then you won't see me leave."],
+    ["HOST", "What do you expect out there?"], ["HUNTER", "Blind spots. People stop looking."],
+    ["HOST", "The Phantom Blade is a bike."], ["HUNTER", "A bike that disappears when it wants to."],
+    ["HOST", "The runner has eyes everywhere now."], ["HUNTER", "Eyes can be fooled."],
+    ["HOST", "The mask is on, then."], ["HUNTER", "Always on."] ] },
+  { id: "gus", kit: "gus", name: "GUS PELTIER", role: "DOG HANDLER", weapon: "PUMP SHOTGUN, COILED LEASH LINE", style: "AREA CONTROL. HEAVY SWEEPS. PERIMETER TRAPS.", hometown: "STOCKYARD & BORDER KENNELS, EAST WARD", vehicle: "THE PACK-LEADER", vehType: "ARMORED ROUGH-TERRAIN QUAD", lines: [
+    ["HOST", "Gus. The dogs like you already."], ["HUNTER", "Dogs like honest men."],
+    ["HOST", "What do you expect out there?"], ["HUNTER", "A trail, a runner, and a fence to hold him."],
+    ["HOST", "The Pack-Leader's net traps are ready."], ["HUNTER", "Traps on the flank. Good."],
+    ["HOST", "The runner is clever in alleys."], ["HUNTER", "Alleys end. I'll be waiting at the end."],
+    ["HOST", "Keep the pack close."], ["HUNTER", "Always close."] ] },
+  { id: "hollis", kit: "hollis", name: "HOLLIS WREN", role: "FIELD MEDIC", weapon: "DISRUPTOR SIDEARM, STIM INJECTORS", style: "DEFENSIVE SPACING. ADAPTIVE COUNTER-STRIKES.", hometown: "MERCY CLINIC / WESTWARD WARD", vehicle: "MERCY UNIT-4", vehType: "CONVERTED HOVER-AMBULANCE", lines: [
+    ["HOST", "Hollis. Breathe with me."], ["HUNTER", "I'm breathing."],
+    ["HOST", "What do you expect out there?"], ["HUNTER", "Honest work and a clean exit."],
+    ["HOST", "Mercy Unit-4 is gassed up in the garage."], ["HUNTER", "Take the runner home. Alive, if he lets me."],
+    ["HOST", "Don't kill him by accident."], ["HUNTER", "I stop before the line."],
+    ["HOST", "You're calm. That's why I picked you."], ["HUNTER", "Calm keeps people alive."] ] },
+  { id: "apex", kit: "apex", name: "SKELETON-9", role: "FINAL BOSS / C.A.N. APEX HUNTER", weapon: "MINIGUN ARM, PLASMA BLADE", style: "RELENTLESS FRONTAL ADVANCE. NO EMOTION.", hometown: "C.A.N. BROADCAST TOWER / CORPS SUB-LEVEL 0", vehicle: "THE EXECUTIONER", vehType: "HEAVY HOVER-ASSAULT GUNSHIP", lines: [
+    ["HOST", "This one is not a person. Do not look away."], ["HUNTER", "Target acquired. Broadcast is live."],
+    ["HOST", "What do you expect out there?"], ["HUNTER", "Nothing. Calculated outcomes only."],
+    ["HOST", "The ratings want a runner on air."], ["HUNTER", "The ratings will get one."],
+    ["HOST", "The Executioner is in the garage, hot and waiting."], ["HUNTER", "Shockwave mines armed. Walking forward."] ] },
 ];
+
 // the host's lines: each one is [speaker, text]. The hunter's line is the one after the host's.
 const HUNT_SCRIPT = [
   ["HOST", "Evening. Sit. Nobody's going to hurry you tonight."],
@@ -4265,6 +4322,15 @@ const HUNT_SCRIPT = [
   ["HOST", "Last thing. Hometown, weapon, style. You're on the board now."],
   ["HUNTER", "Remember the name. It's the last one he hears."],
 ];
+/* FACES: the game's own ID sheets. A hunter's face is picked from the gang sheets by name, so the same hunter always has the same face. */
+function huntFaceCell(seed) { const all = []; for (const sh of ID_SHEETS.filter((q) => !!q.gang)) sh.who.forEach((w, i) => { if (w && w !== "-") all.push([sh, i]); });
+  if (!all.length) return null; let h = 0; for (const ch of String(seed)) h = (h * 31 + ch.charCodeAt(0)) | 0; return all[Math.abs(h) % all.length]; }
+function huntFaceUrl(seed, cb) { const cell = huntFaceCell(seed); if (!cell) return cb(null); const [sh, i] = cell; const im = new Image();
+  im.onload = () => { const cw = im.width / sh.cols, ch = im.height / sh.rows, c = document.createElement("canvas"); c.width = 96; c.height = 96; const x = c.getContext("2d"); x.imageSmoothingEnabled = false;
+    x.drawImage(im, (i % sh.cols) * cw, Math.floor(i / sh.cols) * ch, cw, ch, 0, 0, 96, 96); cb(c.toDataURL()); };
+  im.onerror = () => cb(null); im.src = ID_ART[sh.key]; }
+const HUNT_IMGS = {};
+function huntImg(name) { if (!HUNT_IMGS[name]) { const im = new Image(); im.src = "assets/hunters/" + name + ".png"; HUNT_IMGS[name] = im; } return HUNT_IMGS[name]; }
 function huntEntranceClose() {
   HUNT_ENT.timers.forEach((t) => clearTimeout(t)); HUNT_ENT.timers = [];
   if (HUNT_ENT.raf) cancelAnimationFrame(HUNT_ENT.raf); HUNT_ENT.raf = 0;
@@ -4286,34 +4352,40 @@ function huntEntranceShow(hunter, target, district) {
   }
   const el = HUNT_ENT.el; el.style.display = "block";
   el.querySelector("#hunt-black").style.opacity = "0";
-  el.querySelector("#hunt-card").innerHTML = '<div style="color:#6ef0ff;font-weight:700">' + hunter.name + '</div>' +
+  el.querySelector("#hunt-card").innerHTML = '<img id="hunt-face" alt="" style="width:100%;max-height:150px;object-fit:cover;border:1px solid #6ef0ff;margin-bottom:6px">' +
+    '<div style="color:#6ef0ff;font-weight:700">' + hunter.name + '</div>' +
+    '<div style="color:#9a9486;font-size:11px">' + hunter.role + '</div>' +
+    '<div style="margin-top:6px;color:#9a9486">VEHICLE</div><div>' + hunter.vehicle + ' · ' + hunter.vehType + '</div>' +
     '<div style="margin-top:6px;color:#9a9486">WEAPON</div><div>' + hunter.weapon + '</div>' +
     '<div style="margin-top:6px;color:#9a9486">HUNTING STYLE</div><div>' + hunter.style + '</div>' +
     '<div style="margin-top:6px;color:#9a9486">HOMETOWN</div><div>' + hunter.hometown + '</div>' +
     '<div style="margin-top:6px;color:#9a9486">TARGET</div><div>' + (target === "player" ? "THE LION (YOU)" : "THE TEAMMATE") + '</div>' +
     '<div style="margin-top:6px;color:#9a9486">HEADING FOR</div><div>' + district + '</div>';
-  HUNT_ENT.hunter = hunter; HUNT_ENT.target = target; HUNT_ENT.district = district;
+  HUNT_ENT.hunter = hunter; HUNT_ENT.target = target; HUNT_ENT.district = district; HUNT_ENT.lines = hunter.lines;
+  const hf = el.querySelector("#hunt-face"); if (hunter.id === "apex") hf.src = "assets/hunters/apex_portrait.png"; else huntFaceUrl(hunter.name, (u) => { if (u) hf.src = u; });
   HUNT_ENT.line = 0; HUNT_ENT.phase = "hall"; HUNT_ENT.t0 = performance.now();
-  HUNT_ENT.typed = "";
+  HUNT_ENT.typed = ""; HUNT_ENT.hunterFace = null;
+  if (hunter.id === "apex") HUNT_ENT.hunterFace = "assets/hunters/apex_portrait.png"; else huntFaceUrl(hunter.name, (u) => { HUNT_ENT.hunterFace = u; });
   huntEntranceTypeLine();
   huntEntranceDraw();
 }
 function huntEntranceTypeLine() {
   const el = HUNT_ENT.el; if (!el) return;
   const box = el.querySelector("#hunt-box");
-  const ln = HUNT_SCRIPT[HUNT_ENT.line];
+  const ln = HUNT_ENT.lines[HUNT_ENT.line];
   if (!ln) { huntEntranceFinish(); return; }
   const full = ln[1]; let i = 0;
   const tick = () => {
     if (HUNT_ENT.el.style.display === "none") return;
-    i++; box.innerHTML = '<div style="color:' + (ln[0] === "HOST" ? "#e8c46a" : "#ff8a7a") + ';font-size:12px;letter-spacing:0.1em">' + ln[0] + '</div><div>' + full.slice(0, i) + '</div><div style="font-size:11px;color:#7a7466;margin-top:6px">TAP TO CONTINUE</div>';
+    i++; box.innerHTML = '<div style="display:flex;gap:10px;align-items:center"><img class="sp-face" alt="" style="width:54px;height:54px;border:1px solid ' + (ln[0] === "HOST" ? "#e8c46a" : "#ff8a7a") + '"><div><div style="color:' + (ln[0] === "HOST" ? "#e8c46a" : "#ff8a7a") + ';font-size:12px;letter-spacing:0.1em">' + ln[0] + '</div><div>' + full.slice(0, i) + '</div></div></div><div style="font-size:11px;color:#7a7466;margin-top:6px">TAP TO CONTINUE</div>';
+    const spf = box.querySelector(".sp-face"); if (spf) { if (ln[0] === "HOST") { if (!HUNT_ENT.hostFace) huntFaceUrl("HOST", (u) => { HUNT_ENT.hostFace = u; if (spf.isConnected && u) spf.src = u; }); else spf.src = HUNT_ENT.hostFace; } else { if (HUNT_ENT.hunterFace) spf.src = HUNT_ENT.hunterFace; } }
     if (i < full.length) HUNT_ENT.timers.push(setTimeout(tick, 26)); else HUNT_ENT.typing = false;
   };
   HUNT_ENT.typing = true; tick();
 }
 function huntEntranceAdvance() {
   if (!HUNT_ENT.busy) return;
-  if (HUNT_ENT.typing) { HUNT_ENT.timers.forEach((t) => clearTimeout(t)); HUNT_ENT.timers = []; const ln = HUNT_SCRIPT[HUNT_ENT.line]; const box = HUNT_ENT.el.querySelector("#hunt-box"); box.innerHTML = '<div style="color:' + (ln[0] === "HOST" ? "#e8c46a" : "#ff8a7a") + ';font-size:12px;letter-spacing:0.1em">' + ln[0] + '</div><div>' + ln[1] + '</div><div style="font-size:11px;color:#7a7466;margin-top:6px">TAP TO CONTINUE</div>'; HUNT_ENT.typing = false; return; }
+  if (HUNT_ENT.typing) { HUNT_ENT.timers.forEach((t) => clearTimeout(t)); HUNT_ENT.timers = []; const ln = HUNT_ENT.lines[HUNT_ENT.line]; const box = HUNT_ENT.el.querySelector("#hunt-box"); box.innerHTML = '<div style="color:' + (ln[0] === "HOST" ? "#e8c46a" : "#ff8a7a") + ';font-size:12px;letter-spacing:0.1em">' + ln[0] + '</div><div>' + ln[1] + '</div><div style="font-size:11px;color:#7a7466;margin-top:6px">TAP TO CONTINUE</div>'; HUNT_ENT.typing = false; return; }
   HUNT_ENT.line++; huntEntranceTypeLine();
 }
 function huntEntranceDraw() {
@@ -4321,6 +4393,7 @@ function huntEntranceDraw() {
   const cv = HUNT_ENT.el.querySelector("#hunt-hall"); const W = cv.clientWidth || 800, H = cv.clientHeight || 600;
   cv.width = W; cv.height = H; const c = cv.getContext("2d");
   c.fillStyle = "#07070a"; c.fillRect(0, 0, W, H);
+  const hallIm = huntImg("hall"); if (hallIm.complete && hallIm.naturalWidth) c.drawImage(hallIm, 0, 0, W, H);
   const hy = H * 0.42;   // the hall: a dark corridor with red lights and a floor
   c.fillStyle = "#15151c"; c.fillRect(0, hy - 60, W, 120);
   c.fillStyle = "#1c1c26"; c.fillRect(0, hy + 60, W, H - hy - 60);
@@ -4342,12 +4415,15 @@ function huntEntranceGarage() {
     el.querySelector("#hunt-black").style.opacity = "0";
     const cv = el.querySelector("#hunt-hall"); const W = cv.clientWidth || 800, H = cv.clientHeight || 600; cv.width = W; cv.height = H;
     const c = cv.getContext("2d"); c.fillStyle = "#0b0b10"; c.fillRect(0, 0, W, H);
-    c.fillStyle = "#26262e"; c.fillRect(W * 0.1, H * 0.2, W * 0.8, H * 0.35);   // the garage floor
+    const garIm = huntImg("garage"); if (garIm.complete && garIm.naturalWidth) c.drawImage(garIm, 0, 0, W, H);
+    c.fillStyle = "rgba(0,0,0,0.25)"; c.fillRect(W * 0.1, H * 0.2, W * 0.8, H * 0.35);   // the garage floor, dimmed
     c.fillStyle = "#e8c46a"; c.font = "bold 22px monospace"; c.textAlign = "center"; c.fillText("GARAGE", W / 2, H * 0.18);
     // the car takes the hunter out: from the O, the car goes to the X
     const ox = W * 0.25, oy = H * 0.38, xx = W * 0.8, xy = H * 0.38;
     c.fillStyle = "#e8c46a"; c.beginPath(); c.arc(ox, oy, 8, 0, Math.PI * 2); c.stroke(); c.strokeStyle = "#e8c46a"; c.beginPath(); c.arc(ox, oy, 10, 0, Math.PI * 2); c.stroke();
-    c.font = "bold 18px monospace"; c.fillText("O", ox, oy - 16); c.fillText("Y", W * 0.5, H * 0.3); c.fillText("X", xx, xy - 16);
+    c.font = "bold 18px monospace"; c.fillText("O", ox, oy - 16); c.fillText("X", xx, xy - 16);
+    const vIm = huntImg("veh_" + HUNT_ENT.hunter.id); if (vIm.complete && vIm.naturalWidth) { const vh = H * 0.16, vw = vh * vIm.naturalWidth / vIm.naturalHeight; c.drawImage(vIm, W * 0.5 - vw / 2, H * 0.3 - vh / 2, vw, vh); }
+    c.font = "bold 13px monospace"; c.fillStyle = "#e8c46a"; c.fillText(HUNT_ENT.hunter.vehicle, W * 0.5, H * 0.3 + H * 0.12); c.font = "bold 18px monospace"; c.fillText("Y", W * 0.5, H * 0.3 - H * 0.12);   // the hunter's car, waiting at the Y
     let k = 0; const drive = () => {
       if (HUNT_ENT.phase !== "garage") return;
       k = Math.min(1, k + 0.012);
@@ -4371,7 +4447,7 @@ function huntEntranceReturn() {
     try { if (G.huntBuzz) G.huntBuzz(); } catch (e) { /* no sound */ }
   }, 800));
 }
-function huntEntranceFinish() { if (HUNT_ENT.phase === "alert" || HUNT_ENT.phase === "back") huntEntranceClose(); else HUNT_ENT.line = HUNT_SCRIPT.length; }
+function huntEntranceFinish() { if (HUNT_ENT.phase === "alert" || HUNT_ENT.phase === "back") huntEntranceClose(); else HUNT_ENT.line = HUNT_ENT.lines.length; }
 
 let CLINIC_OPEN = false, CLINIC_EL = null, CLINIC_CTX = null;
 /* THE CLINIC IS THE CYBER SHOP. Behind the cot, the doctor fits cyberwear: [slot id, name, what it does, price]. The same nine parts the Runner
@@ -18698,7 +18774,7 @@ const RUNNER_API = (function () {
   const HELD_IMG = {};
   function heldImg(id) { if (!HELD_IMG[id]) { const im = new Image(); im.src = "assets/runner/weapons/topdown/" + id + ".png"; HELD_IMG[id] = im; } return HELD_IMG[id]; }
   function drawHeldWeapon(x, y) {
-    const id = RUNNER_EQUIP || (LASER.has && LASER.drawn ? "w1_laser_pistol" : null); if (!id) return;
+    const id = RUNNER_EQUIP; if (!id) return;   // only the future weapon in hand: the laser pistol is drawn by the body art
     const im = heldImg(id); if (!im.complete || !im.naturalWidth) return;
     const a = walker.heading || 0, L = 30, Wd = L * im.naturalHeight / im.naturalWidth;
     const cx = x + Math.cos(a) * 14, cy = y + Math.sin(a) * 14;
@@ -22097,6 +22173,10 @@ const RUNNER_API = (function () {
     w10_foam_gun:            { name: "FOAM GUN", kind: "foam", range: 130 },
   };
   let RUNNER_EQUIP = null;            // the future weapon in hand, or null for the pistol
+  /* THE MODS, as the Runner's weapons use them. oc: overclock (more damage and stun, more heat); lens: wide-band (more range);
+     cool: coolant loop (heat drops faster, shorter wait between shots). Ballistic mods are recorded but not yet on the main guns. */
+  function modMul(w) { const m = window.LION_GUN && window.LION_GUN.upgOf(w);
+    return { dmg: m === "oc" ? 1.3 : 1, stun: m === "oc" ? 1.3 : 1, range: m === "lens" ? 1.25 : 1, heat: m === "oc" ? 1.5 : 1, decay: m === "cool" ? 2 : 1, cool: m === "cool" ? 0.8 : 1 }; }
   const SFX = [], HEAT = { v: 0, locked: 0, last: 0, t: 0 };
   function foesIn(x, y, r) { return [...hunters, ...(houseThugs || [])].filter((q) => q && !q.dead && Math.hypot(q.x - x, q.y - y) < r); }
   function foeOnRay(x, y, dx, dy, range, slack) {   // the nearest foe within a thin line from (x,y) along (dx,dy)
@@ -22108,14 +22188,15 @@ const RUNNER_API = (function () {
   function fireSpecial(id) {
     const W = SPECIAL[id]; if (!W) return false;
     const now = performance.now(), a = walker.heading || 0, dx = Math.cos(a), dy = Math.sin(a), px = walker.x, py = walker.y;
-    if (HEAT.t) HEAT.v = Math.max(0, HEAT.v - (now - HEAT.t) / 1000 * 25); HEAT.t = now;   // the rifle cools as time passes
+    const mm = modMul(id);
+    if (HEAT.t) HEAT.v = Math.max(0, HEAT.v - (now - HEAT.t) / 1000 * 25 * mm.decay); HEAT.t = now;   // the rifle cools as time passes
     if (W.kind === "rifle") {
       if (HEAT.locked > now) return true;
-      if (now - HEAT.last < 90) return true;
-      HEAT.last = now; HEAT.v += 6; if (HEAT.v >= 100) { HEAT.v = 100; HEAT.locked = now + 3000; say("RIFLE OVERHEATED. COOLING.", 2); }
-      const hit = foeOnRay(px, py, dx, dy, LASER_RANGE * 1.4, 14);
-      if (hit) stunFoe(hit, HUNT.stun);
-      SFX.push({ k: "rifle", x0: px, y0: py, x1: px + dx * LASER_RANGE * 1.4, y1: py + dy * LASER_RANGE * 1.4, until: now + 110 });
+      if (now - HEAT.last < 90 * mm.cool) return true;
+      HEAT.last = now; HEAT.v += 6 * mm.heat; if (HEAT.v >= 100) { HEAT.v = 100; HEAT.locked = now + 3000; say("RIFLE OVERHEATED. COOLING.", 2); }
+      const hit = foeOnRay(px, py, dx, dy, LASER_RANGE * 1.4 * mm.range, 14);
+      if (hit) stunFoe(hit, HUNT.stun * mm.stun);
+      SFX.push({ k: "rifle", x0: px, y0: py, x1: px + dx * LASER_RANGE * 1.4 * mm.range, y1: py + dy * LASER_RANGE * 1.4 * mm.range, until: now + 110 });
       return true;
     }
     if (W.kind === "arc" || W.kind === "lance" || W.kind === "baton") {
@@ -22123,15 +22204,15 @@ const RUNNER_API = (function () {
       SFX.push({ k: W.kind, x: px + dx * 34, y: py + dy * 34, a, until: now + 260 });
       for (const q of cone) {
         if (W.kind === "arc") { q.hp = (q.hp == null ? 100 : q.hp) - 18; if (Math.random() < 0.15) stunFoe(q, 5); }
-        if (W.kind === "lance") { q.hp = (q.hp == null ? 100 : q.hp) - 35; q.burnT = 4; }
-        if (W.kind === "baton") { q.hp = (q.hp == null ? 100 : q.hp) - 10; if (Math.random() < 0.30) stunFoe(q, 4); }
+        if (W.kind === "lance") { q.hp = (q.hp == null ? 100 : q.hp) - 35 * mm.dmg; q.burnT = 4; }
+        if (W.kind === "baton") { q.hp = (q.hp == null ? 100 : q.hp) - 10 * mm.dmg; if (Math.random() < 0.30) stunFoe(q, 4 * mm.stun); }
       }
       return true;
     }
     if (W.kind === "net") {
-      const hit = foeOnRay(px, py, dx, dy, W.range, 30);
+      const hit = foeOnRay(px, py, dx, dy, W.range * mm.range, 30);
       SFX.push({ k: "net", x0: px, y0: py, x1: hit ? hit.x : px + dx * W.range, y1: hit ? hit.y : py + dy * W.range, until: now + 500 });
-      if (hit) { stunFoe(hit, 30); hit.netT = 30; }   // 100%: the net holds him for 30 seconds
+      if (hit) { stunFoe(hit, 30 * mm.stun); hit.netT = 30; }   // 100%: the net holds him for 30 seconds
       return true;
     }
     if (W.kind === "fog" || W.kind === "foam") {
@@ -22141,7 +22222,7 @@ const RUNNER_API = (function () {
       return true;
     }
     if (W.kind === "sound") {
-      for (const q of foesIn(px, py, W.range)) stunFoe(q, 4);
+      for (const q of foesIn(px, py, W.range * mm.range)) stunFoe(q, 4 * mm.stun);
       SFX.push({ k: "sound", x: px, y: py, r: W.range, until: now + 700 });
       return true;
     }
@@ -22196,12 +22277,12 @@ const RUNNER_API = (function () {
     if (fromPunch && LASER.has && !LASER.drawn && RUN_ON && walker.on && !lobby) return false;   // the pistol is away: the button punches
     if (LASER.has && !LASER.drawn && RUN_ON && walker.on && !lobby) { LASER.drawn = true; say('LASER PISTOL IN HAND. RB OR F TO FIRE.', 2.5); return true; }   // LAYER 683: the first press draws it
     if (PSTUN.t > 0 && walker.on) return true;   // LAYER 679: stunned, he cannot fire
-    if (RUNNER_EQUIP && SPECIAL[RUNNER_EQUIP] && walker.on && RUN_ON && !lobby) return fireSpecial(RUNNER_EQUIP);   // a future weapon in hand
+    if (!fromPunch && RUNNER_EQUIP && SPECIAL[RUNNER_EQUIP] && walker.on && RUN_ON && !lobby) return fireSpecial(RUNNER_EQUIP);   // a future weapon in hand: the fire button (not punch)
     if (!LASER.has || !RUN_ON || !walker.on || lobby) return houseThugPunch();   // LAYER 748: a fist in the house goes to the thugs
     const now = performance.now();
     if (now - LASER.lastFire < 450 * (1 - 0.12 * cybN('armL', 'armR'))) return true;   // the arm servos
     LASER.lastFire = now;
-    const rng = LASER_RANGE * (cyb('eyes') ? 1.3 : 1), stunSec = Math.round(HUNT.stun * (1 + 0.25 * cybN('handL', 'handR')) * 10) / 10;   // the eyes, the hand mods
+    const mmL = modMul('laser'), rng = LASER_RANGE * (cyb('eyes') ? 1.3 : 1) * mmL.range, stunSec = Math.round(HUNT.stun * (1 + 0.25 * cybN('handL', 'handR')) * mmL.stun * 10) / 10;   // the eyes, the hand mods
     playLaserShot(); TUT.shots++;   // the night run's lesson on firing counts this shot
     const aim = aimAngle();   // LAYER 683: toward the locked target, or the way he faces
     const dx = Math.cos(aim), dy = Math.sin(aim);
@@ -22237,7 +22318,7 @@ const RUNNER_API = (function () {
     const now = performance.now();
     if (now - LASER.lastFire < 450 * (1 - 0.12 * cybN('armL', 'armR'))) return true;   // the arm servos
     LASER.lastFire = now;
-    const rng = LASER_RANGE * (cyb('eyes') ? 1.3 : 1), stunSec = Math.round(HUNT.stun * (1 + 0.25 * cybN('handL', 'handR')) * 10) / 10;   // the eyes, the hand mods
+    const mmL = modMul('laser'), rng = LASER_RANGE * (cyb('eyes') ? 1.3 : 1) * mmL.range, stunSec = Math.round(HUNT.stun * (1 + 0.25 * cybN('handL', 'handR')) * mmL.stun * 10) / 10;   // the eyes, the hand mods
     playLaserShot(); TUT.shots++;   // the night run's lesson on firing counts this shot
     const aim = car.heading || 0;
     const dx = Math.cos(aim), dy = Math.sin(aim);
@@ -22463,7 +22544,7 @@ const RUNNER_API = (function () {
     else if (k === 'vest') { if (!vestHave || !vestSet) return; const on = !vestWorn; vestWorn = on; if (on && vestHp == null) vestHp = VEST_MAX; vestSet({ vestOn: on ? 1 : 0 }); say(on ? 'VEST ON. THE BLUE BAR IS YOUR VEST.' : 'VEST OFF.', 3); }
     else if (k === 'phone') { if (!phoneOwned) return; if (phoneHook) phoneHook(); }
     else if (k === 'hover') { if (hoverOwned) callHoverBike(); }
-    else if (k.startsWith('wpn:')) { RUNNER_EQUIP = k.slice(4) === 'none' ? null : k.slice(4); say(RUNNER_EQUIP ? SPECIAL[RUNNER_EQUIP].name + ' IN HAND. RB FIRES IT.' : 'PISTOL IN HAND.', 3); }
+    else if (k.startsWith('wpn:')) { RUNNER_EQUIP = k.slice(4) === 'none' ? null : k.slice(4); if (RUNNER_EQUIP) LASER.drawn = false; say(RUNNER_EQUIP ? SPECIAL[RUNNER_EQUIP].name + ' IN HAND. RB FIRES IT.' : 'PISTOL IN HAND.', 3); }
     else if (k.startsWith('gun:')) { const LG = window.LION_GUN; if (LG) LG.pick(k.slice(4)); say((LG ? LG.name(k.slice(4)) : 'GUN') + ' IN HAND. IN THE RUNNER THE PISTOL IS THE LASER.', 3); }
     else if (k === 'box') { if (boxOwned && boxHook) boxHook(); }
     else if (k === 'mask') { if (!gasOwned) return; setMask(!mask); say(mask ? 'GAS MASK ON.' : 'GAS MASK OFF.', 3); }
@@ -23580,6 +23661,8 @@ const RUNNER_API = (function () {
     touchBtn: (k, on) => { if (TOUCH.hasOwnProperty(k)) TOUCH[k] = !!on; },
     setRack: (list) => { RUNNER_RACK.list = Array.isArray(list) ? list.slice() : []; },
     fixRack: () => RUNNER_RACK.list.slice(),
+    equipped: () => !!RUNNER_EQUIP,
+    drawnNow: () => !!LASER.drawn,
     grantGear: (k) => { if (k === "mask") gasOwned = true; else if (k === "bag") sleepOwned = true; else if (k === "phone") phoneOwned = true; else if (k === "laser") { LASER.has = true; LASER.locked = false; } else if (k === "pack") packOn = packOn || "daypack"; },
     hasGear: (k) => (k === "mask" ? gasOwned : k === "bag" ? sleepOwned : k === "phone" ? phoneOwned : k === "laser" ? !!LASER.has : k === "pack" ? !!packOn : false),
     touchPad, takeStash, takeBox, setBox, giveClothes, wearCloth, hasCloth: (id) => clothOwned.has(id), fitCyber, hasCyber: (id) => cyb(id),
@@ -23646,7 +23729,7 @@ const RUNNER_API = (function () {
     // RUNNER SAVES: the look, the cash and the mission stage. The streets and the hunters start fresh on a load.
     /* LAYER 786: the saves also carry Tess's, Windi's and Micah's progress, so a load picks the story up where it was. Active jobs
        and the givers on the street are NOT saved: they come back the way they do on a fresh start. */
-    saveData: () => ({ v: 2, t: Date.now(), name: RUNNER_LOOK.name, look: Object.assign({}, RUNNER_LOOK), profile: RUNNER_LOOK.profile, guns: RUNNER_RACK.list.slice(), cash: runnerCash, mission: MISSION.stage,
+    saveData: () => ({ v: 2, t: Date.now(), name: RUNNER_LOOK.name, look: Object.assign({}, RUNNER_LOOK), profile: RUNNER_LOOK.profile, guns: RUNNER_RACK.list.slice(), mods: (window.LION_GUN && window.LION_GUN.upg()) || {}, cash: runnerCash, mission: MISSION.stage,
       tess: JSON.parse(JSON.stringify(TESS_ST)), windi: JSON.parse(JSON.stringify(WINDI_ST)), micah: JSON.parse(JSON.stringify(MICAH_ST)),
       place: runnerPlace, clock: { day: RCLK.day, min: RCLK.min },
       story: { house: houseSpot ? { x: houseSpot.x, y: houseSpot.y } : null, bar: barSpot ? { x: barSpot.x, y: barSpot.y } : null, houseSeen, houseTalked, wm: Object.assign({}, WM) },
@@ -23659,6 +23742,7 @@ const RUNNER_API = (function () {
       if (!d || !d.look) return false;
       RUNNER_API.setLook(d.look);
       if (d.profile) RUNNER_LOOK.profile = d.profile;   // the photo he picked, restored last so nothing re-rolls it
+      if (d.mods && window.LION_GUN) window.LION_GUN.setUpg(d.mods);   // the weapon mods come back with the slot
       if (Array.isArray(d.guns)) { RUNNER_RACK.list = d.guns.slice(); if (G.loadGuns) G.loadGuns(d.guns); }   // the guns come back on the wheel and in the rack
       runnerCash = +d.cash || 0;
       if (d.mission) MISSION.stage = d.mission;
@@ -23774,6 +23858,15 @@ const VENUE_SOLID = [[370, 60, 660, 185], [826, 180, 930, 395], [820, 35, 985, 1
 const VENUE_SEATS = [[122, 268], [122, 405], [272, 405], [808, 210], [808, 250], [808, 290], [808, 330], [808, 370], [95, 265], [95, 400], [225, 410]];
 function venuePt(b, px, py) { return { x: b.x + (px - VENUE_ROOM[0]) / (VENUE_ROOM[2] - VENUE_ROOM[0]) * b.w, y: b.y + (py - VENUE_ROOM[1]) / (VENUE_ROOM[3] - VENUE_ROOM[1]) * b.h }; }
 function venueBox(b, r) { const a = venuePt(b, r[0], r[1]), c = venuePt(b, r[2], r[3]); return { x: a.x, y: a.y, w: c.x - a.x, h: c.y - a.y }; }
+/* WEAPON UPGRADES. Ballistic mods are sold at the gun shop; energy mods at Advanced Arms. You buy a mod, then choose which owned weapon of
+   that type to put it on. An upgrade needs the weapon in hand to be owned. */
+const UPGRADES = {
+  ballistic: [["EXTENDED MAG", 300, "mag"], ["ARMOR-PIERCE ROUNDS", 450, "ap"], ["COMPENSATOR", 250, "comp"]],
+  energy:    [["OVERCLOCK CELL", 400, "oc"], ["WIDE-BAND LENS", 350, "lens"], ["COOLANT LOOP", 300, "cool"]],
+};
+const UPG_TYPE = { pistol: "ballistic", pistol_compact: "ballistic", pistol_large: "ballistic", revolver_snub: "ballistic", revolver_long: "ballistic", shotgun_long: "ballistic", shotgun_short: "ballistic", rifle_bolt: "ballistic", rifle_auto: "ballistic", smg_uzi: "ballistic", smg_hk: "ballistic",
+  laser: "energy", w2_laser_rifle: "energy", w4_arc_gauntlet: "energy", w5_thermal_lance: "energy", w6_sound_gun: "energy", w8_electro_net_launcher: "energy", w9_pepper_fog_canister: "energy", w10_foam_gun: "energy" };
+function upgName(type, uid) { const u = UPGRADES[type].find((q) => q[2] === uid); return u ? u[0] : uid; }
 // the nine parts, by body slot. head is the eyes. name, what it does, and the runner's id for it (RUNNER_API.hasCyber)
 const CYBER_PARTS_UI = {
   head: ['CYBER EYES', 'LASER RANGE +30%', 'eyes'], chest: ['CHEST PLATE', 'TAKE 20% LESS DAMAGE', 'chest'], spine: ['SPINAL LINK', 'STUNS ON YOU LAST HALF AS LONG', 'spine'],
@@ -26430,13 +26523,13 @@ export default function IronLionLayer004() {
   // LAYER 690: the runner's A can run the world's action (stairs, doors, objects) on foot
       if (!onRun675 && press(0)) doAction();
       // LAYER 683: B punches. In Runner Mode B takes off or lands the bike, so it punches only while he is on foot.
-      if (press(1)) { if (onRun675) { if (RUNNER_API.onFoot() && G.strikeFn) G.strikeFn(); } else if (!closeSomething() && G.strikeFn) G.strikeFn(); }
+      if (press(1)) { if (onRun675) { if (RUNNER_API.onFoot() && G.strikeFn) { if (!RUNNER_API.equipped() && !RUNNER_API.drawnNow() && G.current && G.current.p) G.current.p.holstered = true; G.strikeFn(); } } /* B with nothing drawn: holstered, so the punch goes through */ else if (!closeSomething() && G.strikeFn) G.strikeFn(); }
       const rel = (i) => !B(i) && was[i];                       // only touch a key on a press or a release, so the keyboard still works
       if (!onRun675 && press(2)) K[" "] = true; if (rel(2)) K[" "] = false;
       // LAYER 683: in Runner Mode Y opens the wheel, LB is the target (read by the runner), and RB punches on foot until he has the pistol
       if (press(3)) { if (onRun675) openWheel(); else if (G.coverFn) G.coverFn(); }   // Y: the action wheel, in Runner Mode too
       if (press(4) && !onRun675) openWheel();
-      if (press(5)) { if (onRun675) { if (RUNNER_API.onFoot() && !RUNNER_API.armed()) { if (!RUNNER_API.fire() && G.strikeFn) G.strikeFn(); } } /* RB is the gun button: it draws the pistol, or punches when there is none */ else if (!tap(["TGT"])) tap(["DRAW", "PUT UP"]); }
+      if (press(5)) { if (onRun675) { if (RUNNER_API.onFoot() && (!RUNNER_API.armed() || RUNNER_API.equipped())) { if (!RUNNER_API.fire() && G.strikeFn) G.strikeFn(); } } /* RB is the gun button: it draws the pistol, or punches when there is none */ else if (!tap(["TGT"])) tap(["DRAW", "PUT UP"]); }
       // the triggers: a car's pedals, or on foot draw / run
       if (press(7)) { if (car) K["w"] = true; else input.current.run = true; }
       if (rel(7)) { K["w"] = false; input.current.run = !!sprint && !car; }
@@ -31334,6 +31427,12 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
                { id: "broker:gear:phone", label: "HOLOPHONE \u00b7 $260" }, { id: "broker:vest", label: "KEVLAR VEST \u00b7 $400" }, { id: "broker:gear:laser", label: "LASER PISTOL \u00b7 $500" },
                { id: "broker:gun:pistol", label: "PISTOL \u00b7 $150" }, { id: "broker:gun:shotgun_long", label: "PUMP SHOTGUN \u00b7 $420" },
                { id: "close", label: "PUT IT AWAY" }] };
+      if (kind.indexOf("upgrades:") === 0) { const ty = kind.slice(9); return { title: "WEAPON MODS \u00b7 " + ty.toUpperCase(), face: null, text: "Pick a mod. Then the weapon it goes on.",
+        opts: [...UPGRADES[ty].map((q) => ({ id: "upgpick:" + q[2], label: q[0] + " \u00b7 $" + q[1] })), { id: "close", label: "PUT IT AWAY" }] }; }
+      if (kind.indexOf("upgtarget:") === 0) { const uid = kind.slice(10); const ty = Object.keys(UPGRADES).find((t) => UPGRADES[t].some((q) => q[2] === uid));
+        const owned = Object.keys(UPG_TYPE).filter((w) => UPG_TYPE[w] === ty && G.ownsWeapon && G.ownsWeapon(w));
+        return { title: "APPLY \u00b7 " + upgName(ty, uid), face: null, text: owned.length ? "Which weapon?" : "You don't own a weapon this mod fits.",
+          opts: [...owned.map((w) => { const cur = (G.current && G.current.upg || {})[w]; return { id: "upgapply:" + uid + "|" + w, label: (G.gunName ? G.gunName(w) : w.toUpperCase()) + (cur ? " \u00b7 NOW: " + upgName(ty, cur) : " \u00b7 NO MOD") }; }), { id: "close", label: "PUT IT AWAY" }] }; }
       if (kind === "gamebox") return { title: "GAME BOX \u00b7 8-BIT POCKET", face: null, text: "The little green screen lights up. Four cartridges.",
         opts: [{ id: "console:pong", label: "RALLY '86" }, { id: "console:curtain", label: "THE IRON CURTAIN" }, { id: "console:front", label: "THE FRONT" }, { id: "console:brawl", label: "HOOK CITY BRAWLER" }, { id: "close", label: "PUT IT AWAY" }] };
       if (kind === "console") return { title: "THE CONSOLE \u00b7 PICK A CARTRIDGE", face: null,
@@ -31422,7 +31521,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
       if (id.startsWith("cat:")) { G.weaponCat(id.slice(4)); return; }   // LAYER 678: a wheel category opens its own ring
       if (id.startsWith("wpn:")) {
         const k = id.slice(4);
-        g.p.wpn = k; g.p.ammo = WPN_AMMO[k] || 6; g.p.holstered = false;
+        g.p.wpn = k; g.p.ammo = (Math.round((WPN_AMMO[k] || 0) * (window.LION_GUN && window.LION_GUN.upgOf(k) === "mag" ? 1.5 : 1)) || 6); g.p.holstered = false;
         g.rack = g.rack || []; if (g.rack.indexOf(k) < 0) g.rack.push(k);
         setHud((h) => ({ ...h, wpn: k, ammo: g.p.ammo, holstered: false }));
       } else if (id.startsWith("radio:")) G.radioFn(id.slice(6));
@@ -31502,6 +31601,9 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
       else if (id.startsWith("bm:")) { G.baseManPick(id); G.pickOpen("baseman"); return; }
       else if (id.startsWith("emp:")) { G.empPick(id); return; }                                   // the business screen (layer 498)
       else if (id.startsWith("broker:")) { G.brokerBuy(id); }
+      else if (id === "upg:open") { const sb = g.shop && g.shop.b; G.pickOpen("upgrades:" + (sb && sb.arms ? "energy" : "ballistic")); }
+      else if (id.startsWith("upgpick:")) { G.pickOpen("upgtarget:" + id.slice(8)); }
+      else if (id.startsWith("upgapply:")) { G.applyUpgrade(id.slice(9)); }
       else if (id.startsWith("biz:")) { G.bizPick(id); G.pickOpen("bizshop"); return; }
       else if (id.startsWith("mp:take:")) { G.motorPick(id); return; }
       else if (id === "art:more") { const w = g.artTalk; if (w) g.artSaid = cpick(ART_LINES[w.role] || ["..."]); G.pickOpen("artstaff"); return; }
@@ -45972,7 +46074,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
           return;
         }
         g.p.wpn = k;
-        g.p.ammo = WPN_AMMO[k] || 5;
+        g.p.ammo = (Math.round((WPN_AMMO[k] || 0) * (window.LION_GUN && window.LION_GUN.upgOf(k) === "mag" ? 1.5 : 1)) || 5);
         /* Anything he picks up goes on the rack at the den. He still does not carry a gun by
            choice -- he takes one off a man who was carrying it -- but a gun he has brought home
            is his, and the rack is where those live rather than a shop he browses before work. */
@@ -46464,9 +46566,20 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
       if ((g0.p.cash || 0) < price) return say0("He wants $" + price + " for " + label + ". Come back with it.");
       g0.p.cash -= price; grant(); say0("Done. " + label + " is yours. $" + (g0.p.cash || 0).toLocaleString() + " left.");
     };
+    G.ownsWeapon = (w) => { const g0 = G.current; if (!g0) return false; if (w === "laser") return !!(RUNNER_API.hasGear && RUNNER_API.hasGear("laser")); return (g0.rack || []).includes(w); };
+    G.applyUpgrade = (spec) => {
+      const g0 = G.current; if (!g0 || !g0.p) return; const [uid, wid] = spec.split("|");
+      const ty = UPG_TYPE[wid], u = ty && UPGRADES[ty].find((q) => q[2] === uid); if (!u) return;
+      g0.upg = g0.upg || {};
+      if (g0.upg[wid] === uid) { g0.bizSaid = "\u201cThat's already on it.\u201d"; return; }
+      if ((g0.p.cash || 0) < u[1]) { g0.bizSaid = "\u201c$" + u[1] + " for the mod. You're short.\u201d"; return; }
+      g0.p.cash -= u[1]; const was = g0.upg[wid]; g0.upg[wid] = uid;   // one slot: this mod replaces the old one
+      if (g0.p.wpn === wid) { const cap = Math.round((WPN_AMMO[wid] || 0) * (uid === "mag" ? 1.5 : 1)) || (WPN_AMMO[wid] || 6); g0.p.ammo = uid === "mag" ? cap : Math.min(g0.p.ammo || 0, cap); }   // the loaded count follows the magazine now
+      g0.bizSaid = "\u201cFitted.\u201d " + u[0] + " ON " + (G.gunName ? G.gunName(wid) : wid.toUpperCase()) + (was ? " (REPLACES " + upgName(ty, was) + ")" : "") + ". $" + (g0.p.cash || 0).toLocaleString() + " left.";
+    };
     G.loadGuns = (list) => { const g0 = G.current; if (g0) { g0.rack = (g0.rack || []).concat(list.filter((k) => !(g0.rack || []).includes(k))); } };
     G.gunName = (k) => { const e = BIZ_MENU.guns.find((q) => q[4] === k); return e ? e[0] : String(k).toUpperCase(); };
-    window.LION_GUN = { name: (k) => G.gunName(k), pick: (k) => G.pickGun && G.pickGun(k) };   // the bridge the Runner's wheel uses (G itself is not in its scope)
+    window.LION_GUN = { name: (k) => G.gunName(k), pick: (k) => G.pickGun && G.pickGun(k), upgOf: (w) => ((G.current && G.current.upg) || {})[w] || null, upg: () => (G.current && G.current.upg) || {}, setUpg: (o) => { const g0 = G.current; if (g0) g0.upg = o || {}; } };   // the bridge the Runner's wheel uses (G itself is not in its scope)
     G.pickGun = (k) => { const g0 = G.current; if (!g0 || !g0.p || !(g0.rack || []).includes(k)) return; const A0 = (g0.ammoBy = g0.ammoBy || {}); if (g0.p.wpn && g0.p.wpn !== k) A0[g0.p.wpn] = g0.p.ammo; g0.p.wpn = k; g0.p.ammo = A0[k] || WPN_AMMO[k] || 6; g0.p.holstered = false; };
     ["pub", "tavern"].forEach((k) => { BIZ_MENU[k] = BIZ_MENU.bar; });
     ["pizza", "chicken", "soul", "taqueria", "noodle", "italian"].forEach((k) => { BIZ_MENU[k] = BIZ_MENU.diner; });
@@ -46692,6 +46805,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
           text: g.bizSaid || (L.length ? "\u201cLet's see what you got.\u201d He has $" + Math.round(e.till).toLocaleString() + " in the till." : "\u201cYou got nothing I want.\u201d"),
           opts: L.map((q) => ({ id: q.id, label: q.nm.toUpperCase() + " \u00b7 $" + q.val, icon: ITEM_ICON[q.nm] ? "assets/items/it_" + ITEM_ICON[q.nm] + ".png" : null })).concat([{ id: "biz:back:0", label: "BACK" }, { id: "close", label: "THAT'S ALL" }]) }; }
       const opts = (M || []).map((it, n) => it[2] === "gun" ? gunOpt(it, n) : ({ id: "biz:buy:" + n, label: it[0] + (it[1] ? " \u00b7 $" + price513(it[1]) : ""), icon: ITEM_ICON[it[0]] ? "assets/items/it_" + ITEM_ICON[it[0]] + ".png" : null })).filter(Boolean);
+      if (b.arms || (M || []).some((it) => it[2] === "gun")) opts.push({ id: "upg:open", label: "UPGRADES \u00b7 WEAPON MODS \u203a" });   // weapon mods, on this shop's guns
       if (isDrugCashier(b) && Object.values(g.p.drugs || {}).some((n) => n > 0)) opts.unshift({ id: "biz:drugs:0", label: "\u201cYOU HOLDING?\u201d \u00b7 SELL HIM WHAT YOU'RE CARRYING" });   // layer 507
       if (b.biz === "guns") g.bizSaid = g.bizSaid || gunGreeting();
       if (b.biz === "pawn" && g.prisonMode) { const sk = pawnForger536(b); opts.push({ id: "biz:fakeid:0", label: "\u201cYOU DO PAPERS?\u201d \u00b7 A FAKE ID \u00b7 $" + sk.price }); }     // layer 536
@@ -46778,7 +46892,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
       g.p.cash -= price; e.till += price;
       g.rack = g.rack || []; if (!g.rack.includes(k)) g.rack.push(k);
       if (g.p.wpn && g.p.wpn !== k) A[g.p.wpn] = g.p.ammo;
-      g.p.wpn = k; g.p.ammo = WPN_AMMO[k] || 6; A[k] = g.p.ammo; g.p.holstered = true;
+      g.p.wpn = k; g.p.ammo = (Math.round((WPN_AMMO[k] || 0) * (window.LION_GUN && window.LION_GUN.upgOf(k) === "mag" ? 1.5 : 1)) || 6); A[k] = g.p.ammo; g.p.holstered = true;
       setHud((h) => ({ ...h, wpn: k, ammo: g.p.ammo, holstered: true }));
       const dirty = gunDirty() || it[5];
       g.bizSaid = (dirty ? "He wraps it in a rag and slides it across. \u201cYou didn't get it here.\u201d" : "He writes it in the book and hands it over, boxed.") + " " + it[0] + " -- holstered. Q for the weapon wheel. $" + g.p.cash.toLocaleString() + " left.";
@@ -57449,6 +57563,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
       // a strike thrown inside the Lion's minute lands with everything behind it; a punch
       // thrown in a jacket and jeans does not
       const lionHit = (g.lionOn ? 2 : 1) * (g.plain ? 0.55 : 1);
+      const apM = (window.LION_GUN && window.LION_GUN.upgOf(g.p.wpn) === "ap") ? 1.3 : 1;   // armor-pierce: every hit this shot makes
       /* HANDS FREE. With Ramos driving, Malcolm is a passenger with a gun -- he can lock on and
          fire out of the window. On foot as before; at the wheel himself, no. */
       const riding = g.auto && inVehicle() && g.p.wpn && !g.p.holstered;
@@ -57561,7 +57676,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
           /* Spread grows with range and shrinks in LION time, and standing still is worth as
              much as the weapon is -- a reason to stop moving. */
           const moving = Math.hypot(g.p.vx || 0, g.p.vy || 0) > 40;
-          const sp = st.spread * (0.35 + (Math.min(bd, st.range) / st.range) * 0.9)
+          const sp = st.spread * (window.LION_GUN && window.LION_GUN.upgOf(g.p.wpn) === "comp" ? 0.7 : 1) * (0.35 + (Math.min(bd, st.range) / st.range) * 0.9)
                    * (moving ? 1.5 : 1) * (g.lionOn ? 0.5 : 1);
           const shots = g.p.wpn === "shotgun_short" || g.p.wpn === "shotgun_long" ? 4 : 1;
           /* From the muzzle, not from the middle of him. The weapon is held out to the right
@@ -57575,7 +57690,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
           };
           for (let k = 0; k < shots; k++) {
             fireBullet(muz, base + (Math.random() - 0.5) * sp * 2,
-                       1100, (st.dmg / shots) * lionHit, st.range * 1.2, true);
+                       1100, (st.dmg / shots) * lionHit * (window.LION_GUN && window.LION_GUN.upgOf(g.p.wpn) === "ap" ? 1.3 : 1), st.range * 1.2, true);
           }
           g.shake = Math.max(g.shake, st.kick);
           /* Empty is a RELOAD, not a disappearance. The gun staying in his hand is the whole
@@ -57632,7 +57747,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
           const dx = m.x - g.p.x, dy = m.y - g.p.y, d = Math.hypot(dx, dy);
           if (d > 56 || (dx / d) * f[0] + (dy / d) * f[1] < 0.1) continue;
           const mm = MELEE_MUL[g.p.holstered ? null : g.p.wpn] || 1;
-          m.hp -= lionHit * mm; m.stun = 0.42 * lionHit * mm;
+          m.hp -= lionHit * mm * apM; m.stun = 0.42 * lionHit * mm;
           /* A beating in front of a patrol car is a crime whoever is on the receiving end. The
              Lion putting gang members down is still assault to a man in uniform, and that
              tension is most of what the mask is for. */
@@ -57648,7 +57763,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
         const B = g.boss;
         const bdx = B.x - g.p.x, bdy = B.y - g.p.y, bd = Math.hypot(bdx, bdy);
         if (bd < 64 && (bdx / bd) * f[0] + (bdy / bd) * f[1] > 0.1) {
-          B.hp -= lionHit;
+          B.hp -= lionHit * apM;
           B.stun = 0.3 * lionHit;
           B.vx = (bdx / bd) * 210 * lionHit; B.vy = (bdy / bd) * 210 * lionHit;
           g.shake = Math.max(g.shake, 8);
@@ -64390,7 +64505,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
         gg.p.wpn = k; gg.p.ammo = 1; gg.p.holstered = false;
       } else {
         if ((gg.rack || []).indexOf(k) < 0) return;
-        gg.p.wpn = k; gg.p.ammo = WPN_AMMO[k] || 5; gg.p.holstered = false;
+        gg.p.wpn = k; gg.p.ammo = (Math.round((WPN_AMMO[k] || 0) * (window.LION_GUN && window.LION_GUN.upgOf(k) === "mag" ? 1.5 : 1)) || 5); gg.p.holstered = false;
       }
       setHud((h) => ({ ...h, wpn: gg.p.wpn, ammo: gg.p.ammo, holstered: false }));
     };
@@ -70021,7 +70136,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
       const thrown = WPN_THROWN[k];
       if (thrown ? !((gg.thrownStock || {})[k] > 0) : (!gg.rack || gg.rack.indexOf(k) < 0)) return;
       gg.p.wpn = k;
-      gg.p.ammo = WPN_AMMO[k] || 5;
+      gg.p.ammo = (Math.round((WPN_AMMO[k] || 0) * (window.LION_GUN && window.LION_GUN.upgOf(k) === "mag" ? 1.5 : 1)) || 5);
       gg.pickupFlash = { nm: "wpn_" + k, t: 1.6 };
       setHud((h) => ({ ...h, wpn: k, ammo: gg.p.ammo }));
     };
