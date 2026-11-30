@@ -4221,6 +4221,158 @@ function planCourts(c, i, rects) {
 PD_ART.clinic_room = "assets/runner/cyber/clinic_sewer_room.png";
 /* LAYER 692-693: THE SEWER CLINIC. E or A by the clinic stall opens its back room. In the room: LIE ON THE COT ($50:
    health back to full, the health cap cleared) or LEAVE. E or A does the cot if you can pay, otherwise it just leaves. */
+
+/* ===== HUNTER ENTRANCE (a cutscene): the host introduces the hunter, the hunter walks the hall, the car takes them out ===== */
+const HUNT_ENT = { el: null, timers: [], busy: false };
+// the hunter roster. Placeholders until the real bios, portraits and weapons come in.
+const HUNTER_ROSTER = [
+  { id: "h1", name: "DANA VOSS", weapon: "SNUB-NOSE .38", style: "CAUTIOUS. WAITS FOR THE NIGHT.", hometown: "PORT KELSEY", portrait: "assets/hunters/h1_portrait.png" },
+  { id: "h2", name: "MARCUS HALE", weapon: "PUMP SHOTGUN", style: "LOUD. COMES THROUGH THE DOOR.", hometown: "STILLWATER", portrait: "assets/hunters/h2_portrait.png" },
+];
+// the host's lines: each one is [speaker, text]. The hunter's line is the one after the host's.
+const HUNT_SCRIPT = [
+  ["HOST", "Evening. Sit. Nobody's going to hurry you tonight."],
+  ["HOST", "What do you expect out there?"],
+  ["HUNTER", "Pain. Mostly the kind I hand out."],
+  ["HOST", "Good. Honesty saves time."],
+  ["HOST", "They pay in cash, and cash doesn't ask questions."],
+  ["HUNTER", "Then it doesn't ask me for mercy either."],
+  ["HOST", "Your last job went badly. Tell me why."],
+  ["HUNTER", "The runner had friends. I didn't plan for friends."],
+  ["HOST", "Plan for them next time."],
+  ["HUNTER", "There won't be a next time for him."],
+  ["HOST", "Careful. The city remembers the ones who talk big."],
+  ["HUNTER", "Then let it remember me properly."],
+  ["HOST", "Fair. Let's talk about your target."],
+  ["HOST", "He's quick, he's lucky, and he has a habit of walking into rooms."],
+  ["HUNTER", "I don't need him quick. I need him in front of me."],
+  ["HOST", "The laser on his hip is not a toy."],
+  ["HUNTER", "Neither is mine."],
+  ["HOST", "Then go. The car's waiting in the garage."],
+  ["HOST", "Don't get seen on the way out. The cops are sloppy but not blind."],
+  ["HUNTER", "I'm never seen. That's the point of me."],
+  ["HOST", "Good luck, then. You'll need less of it than he will."],
+  ["HUNTER", "Luck is for people who lose the first time."],
+  ["HOST", "Clock's running. Move."],
+  ["HOST", "One more thing: he sleeps in the lot. Find him there."],
+  ["HUNTER", "Then the lot is where he dies."],
+  ["HOST", "Careful with the words. They get people killed."],
+  ["HUNTER", "So does waiting."],
+  ["HOST", "All right. The door is open."],
+  ["HOST", "I'll be watching the scanner. Don't make me regret the paperwork."],
+  ["HUNTER", "There's no paperwork for what I do."],
+  ["HOST", "Then go do it. The alert is already on the wire."],
+  ["HOST", "Last thing. Hometown, weapon, style. You're on the board now."],
+  ["HUNTER", "Remember the name. It's the last one he hears."],
+];
+function huntEntranceClose() {
+  HUNT_ENT.timers.forEach((t) => clearTimeout(t)); HUNT_ENT.timers = [];
+  if (HUNT_ENT.raf) cancelAnimationFrame(HUNT_ENT.raf); HUNT_ENT.raf = 0;
+  if (HUNT_ENT.el) HUNT_ENT.el.style.display = "none";
+  HUNT_ENT.busy = false;
+}
+function huntEntranceShow(hunter, target, district) {
+  if (HUNT_ENT.busy) return;
+  HUNT_ENT.busy = true;
+  if (!HUNT_ENT.el) {
+    const d = document.createElement("div");
+    d.style.cssText = "position:fixed;inset:0;background:#000;z-index:9500;display:none;font-family:monospace;color:#e8e8f0;overflow:hidden";
+    d.innerHTML = '<canvas id="hunt-hall" style="position:absolute;inset:0;width:100%;height:100%"></canvas>' +
+      '<div id="hunt-black" style="position:absolute;inset:0;background:#000;opacity:0;transition:opacity 0.6s;pointer-events:none"></div>' +
+      '<div id="hunt-card" style="position:absolute;right:10px;top:10px;width:min(40vw,230px);padding:10px;border:1px solid #6ef0ff;background:rgba(8,10,14,0.85);font-size:12px;line-height:1.5"></div>' +
+      '<div id="hunt-box" style="position:absolute;left:4%;right:4%;bottom:5%;min-height:90px;padding:12px;border:1px solid #e8c46a;background:rgba(8,8,12,0.9);font-size:15px;line-height:1.5;cursor:pointer"></div>';
+    document.body.appendChild(d); HUNT_ENT.el = d;
+    d.addEventListener("pointerdown", (e) => { e.preventDefault(); huntEntranceAdvance(); });
+  }
+  const el = HUNT_ENT.el; el.style.display = "block";
+  el.querySelector("#hunt-black").style.opacity = "0";
+  el.querySelector("#hunt-card").innerHTML = '<div style="color:#6ef0ff;font-weight:700">' + hunter.name + '</div>' +
+    '<div style="margin-top:6px;color:#9a9486">WEAPON</div><div>' + hunter.weapon + '</div>' +
+    '<div style="margin-top:6px;color:#9a9486">HUNTING STYLE</div><div>' + hunter.style + '</div>' +
+    '<div style="margin-top:6px;color:#9a9486">HOMETOWN</div><div>' + hunter.hometown + '</div>' +
+    '<div style="margin-top:6px;color:#9a9486">TARGET</div><div>' + (target === "player" ? "THE LION (YOU)" : "THE TEAMMATE") + '</div>' +
+    '<div style="margin-top:6px;color:#9a9486">HEADING FOR</div><div>' + district + '</div>';
+  HUNT_ENT.hunter = hunter; HUNT_ENT.target = target; HUNT_ENT.district = district;
+  HUNT_ENT.line = 0; HUNT_ENT.phase = "hall"; HUNT_ENT.t0 = performance.now();
+  HUNT_ENT.typed = "";
+  huntEntranceTypeLine();
+  huntEntranceDraw();
+}
+function huntEntranceTypeLine() {
+  const el = HUNT_ENT.el; if (!el) return;
+  const box = el.querySelector("#hunt-box");
+  const ln = HUNT_SCRIPT[HUNT_ENT.line];
+  if (!ln) { huntEntranceFinish(); return; }
+  const full = ln[1]; let i = 0;
+  const tick = () => {
+    if (HUNT_ENT.el.style.display === "none") return;
+    i++; box.innerHTML = '<div style="color:' + (ln[0] === "HOST" ? "#e8c46a" : "#ff8a7a") + ';font-size:12px;letter-spacing:0.1em">' + ln[0] + '</div><div>' + full.slice(0, i) + '</div><div style="font-size:11px;color:#7a7466;margin-top:6px">TAP TO CONTINUE</div>';
+    if (i < full.length) HUNT_ENT.timers.push(setTimeout(tick, 26)); else HUNT_ENT.typing = false;
+  };
+  HUNT_ENT.typing = true; tick();
+}
+function huntEntranceAdvance() {
+  if (!HUNT_ENT.busy) return;
+  if (HUNT_ENT.typing) { HUNT_ENT.timers.forEach((t) => clearTimeout(t)); HUNT_ENT.timers = []; const ln = HUNT_SCRIPT[HUNT_ENT.line]; const box = HUNT_ENT.el.querySelector("#hunt-box"); box.innerHTML = '<div style="color:' + (ln[0] === "HOST" ? "#e8c46a" : "#ff8a7a") + ';font-size:12px;letter-spacing:0.1em">' + ln[0] + '</div><div>' + ln[1] + '</div><div style="font-size:11px;color:#7a7466;margin-top:6px">TAP TO CONTINUE</div>'; HUNT_ENT.typing = false; return; }
+  HUNT_ENT.line++; huntEntranceTypeLine();
+}
+function huntEntranceDraw() {
+  if (!HUNT_ENT.el || HUNT_ENT.el.style.display === "none" || HUNT_ENT.phase !== "hall") { return; }
+  const cv = HUNT_ENT.el.querySelector("#hunt-hall"); const W = cv.clientWidth || 800, H = cv.clientHeight || 600;
+  cv.width = W; cv.height = H; const c = cv.getContext("2d");
+  c.fillStyle = "#07070a"; c.fillRect(0, 0, W, H);
+  const hy = H * 0.42;   // the hall: a dark corridor with red lights and a floor
+  c.fillStyle = "#15151c"; c.fillRect(0, hy - 60, W, 120);
+  c.fillStyle = "#1c1c26"; c.fillRect(0, hy + 60, W, H - hy - 60);
+  for (let i = 0; i < 6; i++) { const x = (i + 0.5) * W / 6; c.fillStyle = "rgba(255,40,40,0.6)"; c.beginPath(); c.arc(x, hy - 40, 4, 0, Math.PI * 2); c.fill(); c.fillStyle = "rgba(255,40,40,0.15)"; c.beginPath(); c.arc(x, hy - 40, 16, 0, Math.PI * 2); c.fill(); }
+  const t = (performance.now() - HUNT_ENT.t0) / 1000;
+  const walk = Math.min(1, t / 6);   // the hunter walks the hall in about six seconds
+  const hx = W * (0.05 + 0.85 * walk), hyy = hy + 20 + Math.sin(t * 9) * 2;
+  c.fillStyle = "#2a2a34"; c.fillRect(hx - 14, hyy - 40, 28, 56);   // body
+  c.fillStyle = "#c9a882"; c.beginPath(); c.arc(hx, hyy - 50, 11, 0, Math.PI * 2); c.fill();   // head
+  c.fillStyle = "#222"; c.fillRect(hx - 12, hyy - 58, 24, 8);   // hair
+  c.strokeStyle = "#ffe14a"; c.lineWidth = 2; c.beginPath(); c.moveTo(hx + 10, hyy - 24); c.lineTo(hx + 34, hyy - 26); c.stroke();   // the weapon
+  if (walk >= 1 && HUNT_ENT.phase === "hall") { HUNT_ENT.phase = "fade"; HUNT_ENT.timers.push(setTimeout(huntEntranceGarage, 900)); }
+  if (HUNT_ENT.phase === "hall") HUNT_ENT.raf = requestAnimationFrame(huntEntranceDraw);
+}
+function huntEntranceGarage() {
+  const el = HUNT_ENT.el; el.querySelector("#hunt-black").style.opacity = "1";
+  HUNT_ENT.timers.push(setTimeout(() => {
+    HUNT_ENT.phase = "garage"; el.querySelector("#hunt-card").style.display = "none";
+    el.querySelector("#hunt-black").style.opacity = "0";
+    const cv = el.querySelector("#hunt-hall"); const W = cv.clientWidth || 800, H = cv.clientHeight || 600; cv.width = W; cv.height = H;
+    const c = cv.getContext("2d"); c.fillStyle = "#0b0b10"; c.fillRect(0, 0, W, H);
+    c.fillStyle = "#26262e"; c.fillRect(W * 0.1, H * 0.2, W * 0.8, H * 0.35);   // the garage floor
+    c.fillStyle = "#e8c46a"; c.font = "bold 22px monospace"; c.textAlign = "center"; c.fillText("GARAGE", W / 2, H * 0.18);
+    // the car takes the hunter out: from the O, the car goes to the X
+    const ox = W * 0.25, oy = H * 0.38, xx = W * 0.8, xy = H * 0.38;
+    c.fillStyle = "#e8c46a"; c.beginPath(); c.arc(ox, oy, 8, 0, Math.PI * 2); c.stroke(); c.strokeStyle = "#e8c46a"; c.beginPath(); c.arc(ox, oy, 10, 0, Math.PI * 2); c.stroke();
+    c.font = "bold 18px monospace"; c.fillText("O", ox, oy - 16); c.fillText("Y", W * 0.5, H * 0.3); c.fillText("X", xx, xy - 16);
+    let k = 0; const drive = () => {
+      if (HUNT_ENT.phase !== "garage") return;
+      k = Math.min(1, k + 0.012);
+      c.fillStyle = "#26262e"; c.fillRect(W * 0.1, H * 0.2, W * 0.8, H * 0.35);
+      const cx = ox + (xx - ox) * k, cy = oy;
+      c.fillStyle = "#9a9486"; c.fillRect(cx - 14, cy - 8, 28, 16);
+      c.fillStyle = "#ffe14a"; c.fillRect(cx + 10, cy - 4, 4, 8);
+      if (k < 1) HUNT_ENT.raf = requestAnimationFrame(drive); else HUNT_ENT.timers.push(setTimeout(huntEntranceReturn, 400));
+    };
+    drive();
+  }, 700));
+}
+function huntEntranceReturn() {
+  const el = HUNT_ENT.el; const eh = HUNT_ENT.target === "player" ? "HUNTER INCOMING" : "HUNTER IN THE CITY";
+  el.querySelector("#hunt-black").style.opacity = "1";
+  HUNT_ENT.timers.push(setTimeout(() => {
+    HUNT_ENT.phase = "back"; el.querySelector("#hunt-black").style.opacity = "0";
+    el.querySelector("#hunt-box").innerHTML = '<div style="color:#ff5a48;font-size:16px;letter-spacing:0.1em">' + eh + '</div><div style="margin-top:6px">' + HUNT_ENT.hunter.name + ' IS HEADING FOR ' + HUNT_ENT.district + '.</div><div style="font-size:11px;color:#7a7466;margin-top:6px">TAP TO CLOSE</div>';
+    HUNT_ENT.typing = false; HUNT_ENT.alert = true;
+    HUNT_ENT.phase = "alert";
+    try { if (G.huntBuzz) G.huntBuzz(); } catch (e) { /* no sound */ }
+  }, 800));
+}
+function huntEntranceFinish() { if (HUNT_ENT.phase === "alert" || HUNT_ENT.phase === "back") huntEntranceClose(); else HUNT_ENT.line = HUNT_SCRIPT.length; }
+
 let CLINIC_OPEN = false, CLINIC_EL = null, CLINIC_CTX = null;
 /* THE CLINIC IS THE CYBER SHOP. Behind the cot, the doctor fits cyberwear: [slot id, name, what it does, price]. The same nine parts the Runner
    reads its buffs from (CYBER_KIT in the Runner). Fitted ones are saved with the slot. */
@@ -6289,7 +6441,7 @@ const CLOTHIER_CELLS = [
   { i: 4,  j: 8,  roof: "rf_cl_threadbare", asp: 1.478, name: "THREADBARE CLOTHIERS" },                 // the hood
   { i: 6,  j: 15, roof: "rf_cl_neontailor", asp: 1.589, name: "NEON TAILOR CLOTHIERS" },   // moved west, onto the marked lot across from the old spot               // neon flats
   { i: 10, j: 1,  roof: "rf_cl_coatcheck",  asp: 1.366, name: "COAT CHECK, LEATHER & LIGHT" },         // uptown
-  { i: 4,  j: 13, roof: "rf_cl_threadbare", asp: 1.478, name: "THREADBARE CLOTHIERS" },                 // chinatown, the second branch
+  { i: 4,  j: 13, roof: "rf_arms", asp: 1.718, name: "ADVANCED ARMS", arms: true },                       // chinatown: the future weapon store
 ];
 const isClothierCell = (i, j) => CLOTHIER_CELLS.some((c) => c.i === i && c.j === j);
 // what they sell: [name, price, id]. The art and the effects live in the Runner (CLOTHES); this is the shop's list.
@@ -8211,7 +8363,7 @@ function makeFloor(b, f, rnd) {
     if (kind === "trailer") r.floorTex = "tx_tr_carpet";
     // the shops: a clothing store is carpeted through (you walk on it between the racks); the cyber shop is clean ivory tile, like a surgery
     // each store brand has its own carpet (the two Threadbares are the same brand); the cyber shops are bare metal plate
-    if (b.clothier) r.floorTex = /THREADBARE/.test(b.name || "") ? "tx_carpet_tan" : /NEON/.test(b.name || "") ? "tx_carpet_blue" : "tx_studio_carpet";
+    if (b.clothier) r.floorTex = b.arms ? "tx_deckplate" : /THREADBARE/.test(b.name || "") ? "tx_carpet_tan" : /NEON/.test(b.name || "") ? "tx_carpet_blue" : "tx_studio_carpet";
     if (b.cyber) r.floorTex = "tx_deckplate";
     /* Canvas, not marble: the old street overlay tiled it three across the building, so it
        carries its own tile size rather than taking the 604px marble scale. */
@@ -10502,6 +10654,7 @@ function genBuildings(zone, lx0, ly0, lx1, ly1, rnd, i, j) {
     b.signKey = jew ? "sign_wood" : "sign_pawnshop";
     b.name = cy ? "CHROME & BONE \u00b7 CYBERWARE" : cl ? cl.name : jew ? "ALDRIDGE FINE JEWELRY" : "THIRD ST PAWN";
     if (cl) b.clothier = true;
+    if (cl && cl.arms) b.arms = true;
     if (cl || cy) b.reserved = true;   // the clothing and cyber shops claim their lot: see settle563
     if (cy) { b.cyber = true; b.doctor = ["doctor_cap", "doctor_grey_bun", "doctor_grey_knot"][Math.max(0, CYBER_CELLS.findIndex((q) => q.i === i && q.j === j)) % 3]; }   // a different doctor in each shop (the sewer clinic has the bald one)
     b.tone = jew ? 0.6 : 0.36;
@@ -11553,7 +11706,7 @@ for (const k of ["rf_apartment", "rf_gun_store", "rf_cyber_shop", "rf_cl_threadb
 for (const k of ["jk_french_long", "jk_french_short", "jk_biker", "jk_duster", "jk_mannequin", "sh_tee", "sh_mesh", "ht_fedora", "ht_beanie", "ht_visor"]) PD_ART["cl_" + k] = "assets/runner/clothes/" + k + "_icon.png";   // the outfit icons
 for (const k of ["cl_rack_round", "cl_rack_wall", "cl_mirror", "cl_booth", "cl_mannequin", "cl_shoes", "cl_hats"]) PD_ART[k] = "assets/city/" + k + ".png";   // the clothing store props
 for (const k of ["band_drums", "band_guitar_v", "band_bass", "band_keys", "band_sax", "band_singer"]) PD_ART[k] = "assets/city/" + k + ".png";   // the band (grey: tinted in code)
-PD_ART.rf_venue = "assets/city/rf_venue.png";
+PD_ART.rf_venue = "assets/city/rf_venue.png"; PD_ART.rf_arms = "assets/city/rf_arms.png";
 PD_ART.vn_drumkit_img = new Image(); PD_ART.vn_drumkit_img.src = "assets/city/venue_drumkit.png";
 PD_ART.cy_bed = "assets/runner/cyber/surgery_bed.png"; PD_ART.cy_tray = "assets/runner/cyber/tray_instruments.png";   // the cyber shop rooms
 for (const k of ["int_apt_long_f0", "int_apt_long_f1", "int_apt_side_f0", "int_apt_side_f1", "int_gun_store", "int_happy_hippy"]) PD_ART[k] = "assets/interiors/" + k + ".png";
@@ -18540,11 +18693,23 @@ const RUNNER_API = (function () {
   function seatPose(x, y, fn) {
     ctx.save(); ctx.translate(x, y + 5); ctx.scale(1.08, 0.7); ctx.translate(-x, -y); fn(); ctx.restore();
   }
+  /* THE HELD WEAPON: the top-down sprite of the weapon in hand (w1 laser pistol, or a future weapon), drawn at the hand, turned to the aim.
+     The sprites are read from assets/runner/weapons/topdown/. They are drawn pointing right (east) at zero heading. */
+  const HELD_IMG = {};
+  function heldImg(id) { if (!HELD_IMG[id]) { const im = new Image(); im.src = "assets/runner/weapons/topdown/" + id + ".png"; HELD_IMG[id] = im; } return HELD_IMG[id]; }
+  function drawHeldWeapon(x, y) {
+    const id = RUNNER_EQUIP || (LASER.has && LASER.drawn ? "w1_laser_pistol" : null); if (!id) return;
+    const im = heldImg(id); if (!im.complete || !im.naturalWidth) return;
+    const a = walker.heading || 0, L = 30, Wd = L * im.naturalHeight / im.naturalWidth;
+    const cx = x + Math.cos(a) * 14, cy = y + Math.sin(a) * 14;
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(a); ctx.drawImage(im, -4, -Wd / 2, L, Wd); ctx.restore();
+  }
   function drawSneakWalker(x, y) {
     const s = RUN_SNEAK ? 0.78 : 1, jh = jumpH();
     if (jh > 0) { ctx.save(); ctx.fillStyle = 'rgba(0,0,0,' + (0.32 - 0.16 * jh) + ')'; ctx.beginPath(); ctx.ellipse(x, y + 6, 15 * (1 - 0.25 * jh), 6 * (1 - 0.25 * jh), 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }   // the shadow stays on the ground
     ctx.save(); ctx.translate(x, y - 20 * jh * JUMP.amp); ctx.scale(s * (1 + 0.14 * jh), s * (1 + 0.14 * jh)); ctx.translate(-x, -y);   // the jump: up and a little bigger
     if (SIT.on) seatPose(x, y, () => drawWalker(x, y)); else drawWalker(x, y);
+    if (walker.on && !SIT.on) drawHeldWeapon(x, y);   // the weapon in his hand, on top of him
     if (runnerInside && runnerInside.kind === "bandvenue") drawVenueBroker(ctx, runnerInside);   // the broker, and the pipes over the player
     ctx.restore();
     if (walker.on && (RUN_SNEAK || RUN_COVER > 0.02)) drawCoverMeter(x, y);
@@ -20009,6 +20174,14 @@ const RUNNER_API = (function () {
   // runner of another team that is in sight, is stunned by the blue beam. He never shoots the runner.
   function companionTick(m, dt, now) {
     m.cd = Math.max(0, m.cd - dt);
+    // you are inside a building: he comes in too, a step behind you, kept within the room's walls
+    if (runnerInside && walker.on && !lobby) {
+      const a = walker.heading || 0, b = runnerInside;
+      const tx = clamp(walker.x - Math.cos(a) * 40, b.x + 14, b.x + b.w - 14), ty = clamp(walker.y - Math.sin(a) * 40, b.y + 14, b.y + b.h - 14);
+      const kk = Math.min(1, 6 * dt); m.x += (tx - m.x) * kk; m.y += (ty - m.y) * kk; m.hx = m.x; m.hy = m.y;
+      m.heading = Math.atan2(walker.y - m.y, walker.x - m.x);
+      return;
+    }
     // your car: he rides in it with you (hidden, he is inside), and steps out beside it when you get out
     { const inCar = !walker.on && (car === teamCarV || car === ownCar);
       if (inCar) {
@@ -20028,14 +20201,14 @@ const RUNNER_API = (function () {
     { const fn = car && CAR_FILES[car.sprite], bikeCar = !!fn && (/^rtbike_/.test(fn) || car.sprite === BIKE_INDEX);
       const want = bikeCar && (!walker.on ? car !== teamCarV : car.mode === 'down');
       // his bike comes down EMPTY beside him, lands, and only then does he get on it (he does not appear on it)
-      if (want && !m.ride && !m.bike) m.bike = { x: m.x + 58, y: m.y + 8, z: AIR_Z, ph: 'down', t: 0, hd: m.heading || 0 };
+      if (want && !m.ride && !m.bike) m.bike = { x: m.x + 58, y: m.y + 8, z: AIR_Z, ph: 'down', t: 0, hd: (car && car.heading != null) ? car.heading : (m.heading || 0) };   // the bike faces your bike's way
       else if (!want && (m.ride || m.bike)) { m.ride = false; m.bike = null; }
       if (m.bike) {
         const b = m.bike;
         if (b.ph === 'down') { b.z = Math.max(0, b.z - dt * 220); if (b.z <= 0) { b.ph = 'wait'; b.t = 0; } }
         else if (b.ph === 'wait') { b.t += dt; if (b.t >= 0.35) { b.ph = 'mount'; b.t = 0; } }
         else if (b.ph === 'mount') {
-          b.t += dt; const kk = Math.min(1, 10 * dt); m.x += (b.x - m.x) * kk; m.y += (b.y - m.y) * kk; m.hx = m.x; m.hy = m.y;
+          b.t += dt; const kk = Math.min(1, 10 * dt); m.x += (b.x - m.x) * kk; m.y += (b.y - m.y) * kk; m.hx = m.x; m.hy = m.y; m.heading = b.hd;   // he turns to face the bike as he gets on
           if (b.t >= 0.5) { m.ride = true; m.bikeZ = 0; m.x = b.x; m.y = b.y; m.bike = null; }
         }
         if (m.bike) return;   // he waits for his bike: no following until he is on it
@@ -21974,11 +22147,36 @@ const RUNNER_API = (function () {
     }
     return true;
   }
+  const FX_IMG = {};
+  function fxImg(name) { if (!FX_IMG[name]) { const im = new Image(); im.src = "assets/runner/fx/" + name + ".png"; FX_IMG[name] = im; } return FX_IMG[name]; }
   function drawSFX() {   // the future weapons' effects, drawn in code over the world
     const now = performance.now();
     for (let i = SFX.length - 1; i >= 0; i--) {
       const f = SFX[i]; if (f.until < now) { SFX.splice(i, 1); continue; }
       const t = 1 - (f.until - now) / 900, al = Math.max(0, 1 - t);
+      // the drawn art for each effect (assets/runner/fx), moved in code: it grows, turns and flickers as it goes
+      const FXI = { arc: "fx_arc", net: "fx_net", fog: "fx_fog", foam: "fx_foam", sound: "fx_sound" }[f.k];
+      if (FXI) {
+        const im = fxImg(FXI);
+        if (im.complete && im.naturalWidth) {
+          ctx.save();
+          const flick = 0.85 + 0.15 * Math.sin(now / 40 + f.until);
+          if (f.k === "net") {
+            const ang = Math.atan2(f.y1 - f.y0, f.x1 - f.x0), len = Math.hypot(f.x1 - f.x0, f.y1 - f.y0);
+            ctx.translate((f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2); ctx.rotate(ang); ctx.globalAlpha = al * flick;
+            ctx.drawImage(im, -len / 2, -im.naturalHeight * 0.5 * (0.6 + 0.4 * t), len, im.naturalHeight * (0.6 + 0.4 * t));
+          } else {
+            const sc = (f.k === "fog" ? 0.5 + 0.8 * t : f.k === "foam" ? 0.4 + 0.9 * t : f.k === "sound" ? 0.3 + 1.2 * t : 0.7 + 0.3 * flick);
+            const cx = f.k === "arc" ? f.x : f.x, cy = f.k === "arc" ? f.y : f.y;
+            ctx.translate(cx, cy); ctx.rotate(f.k === "sound" ? t * 0.6 : f.k === "arc" ? (f.a || 0) + Math.sin(now / 60) * 0.12 : Math.sin(now / 300) * 0.08);
+            ctx.globalAlpha = (f.k === "fog" ? 0.55 : 1) * al * flick;
+            const w0 = (f.r ? f.r * 2 : 120) * sc, h0 = w0 * im.naturalHeight / im.naturalWidth;
+            ctx.drawImage(im, -w0 / 2, -h0 / 2, w0, h0);
+          }
+          ctx.restore();
+          continue;
+        }
+      }
       ctx.save();
       if (f.k === "rifle") { ctx.strokeStyle = `rgba(255,70,70,${al})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(f.x0, f.y0); ctx.lineTo(f.x1, f.y1); ctx.stroke(); }
       if (f.k === "arc") { ctx.strokeStyle = `rgba(120,220,255,${al})`; ctx.lineWidth = 1.2; for (let j = 0; j < 4; j++) { ctx.beginPath(); let x = f.x, y = f.y; ctx.moveTo(x, y); for (let s2 = 0; s2 < 5; s2++) { x += Math.cos(f.a + (Math.random() - 0.5) * 1.4) * 9; y += Math.sin(f.a + (Math.random() - 0.5) * 1.4) * 9; ctx.lineTo(x, y); } ctx.stroke(); } }
@@ -23756,7 +23954,7 @@ function PauseTabBody({ tab, padSel, acts, card }) {
       </div>
     );
   }
-  const opts = [['recon', 'RECON', 'the scan log'], ['save', 'SAVE GAME', 'write the game to this slot'], ['load', 'LOAD GAME', 'put back the last save'], ['quit', 'QUIT GAME', 'back to the title'], ['cash', 'CHEAT · ADD $5,000', 'for testing: tap as often as you like'], ['clothes', 'CHEAT · ALL CLOTHES', 'every jacket, shirt and hat: Y wheel > CLOTHES'], ['travel', 'CHEAT · TRAVEL TO WAYPOINT', 'jump to the marked objective, on foot'], ['specials', 'CHEAT · ALL FUTURE WEAPONS', 'every w2 to w9 weapon: Y wheel > WEAPONS']];
+  const opts = [['recon', 'RECON', 'the scan log'], ['save', 'SAVE GAME', 'write the game to this slot'], ['load', 'LOAD GAME', 'put back the last save'], ['quit', 'QUIT GAME', 'back to the title'], ['cash', 'CHEAT · ADD $5,000', 'for testing: tap as often as you like'], ['clothes', 'CHEAT · ALL CLOTHES', 'every jacket, shirt and hat: Y wheel > CLOTHES'], ['travel', 'CHEAT · TRAVEL TO WAYPOINT', 'jump to the marked objective, on foot'], ['specials', 'CHEAT · ALL FUTURE WEAPONS', 'every w2 to w9 weapon: Y wheel > WEAPONS'], ['entrance', 'CHEAT · HUNTER ENTRANCE', 'plays the host, the hall and the car']];
   return (
     <div style={{ ...frame, flexDirection: 'column', width: 'min(60vw, 520px)' }} onClick={(e) => e.stopPropagation()}>
       <div style={head}>SYSTEM</div>
@@ -31934,6 +32132,8 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
       c.tall = clamp(wantW / (sz.w * 0.9), 0.45, 2.4); c.big = true; c.sized = 1;   // big: skip the plate caps, the size is ours
     }
     const BAND_IMGS = {}, BAND_TINTED = {};
+    let DET_IM = null; G.armsDetector = () => { if (!DET_IM) { DET_IM = new Image(); DET_IM.src = "assets/city/arms_detector.png"; } return DET_IM; };
+    let ARMS_IM = null; G.armsImg = () => { if (!ARMS_IM) { ARMS_IM = new Image(); ARMS_IM.src = "assets/city/interior_arms.png"; } return ARMS_IM; };
     let VENUE_IM = null; G.venueImg = () => { if (!VENUE_IM) { VENUE_IM = new Image(); VENUE_IM.src = "assets/city/venue_interior.png"; } return VENUE_IM; };
     G.bandImg = (key) => { if (!BAND_IMGS[key]) { const im = new Image(); im.src = "assets/city/" + key + ".png"; BAND_IMGS[key] = im; } return BAND_IMGS[key]; };
     // grey sprite -> the member's colour, cached: multiply the grey, keep the transparency
@@ -39531,6 +39731,17 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
       ctx.fillRect(b.x, b.y, b.w, b.h);
       /* THE LAST CALL, painted: the whole room (stage, bar, booths, back rooms, bathrooms, dance floor) is one picture,
          laid over the footprint so it lines up with the room's walls. Only the venue uses it. */
+      const aIm = b.arms && G.armsImg && G.armsImg(); if (aIm && aIm.complete && aIm.naturalWidth) {
+        ctx.drawImage(aIm, b.x, b.y, b.w, b.h);
+        // the metal detector: its own sprite, over the floor and under the player. Its light is red when the buyer carries weapons.
+        const dIm = G.armsDetector(); const sx = b.w / 948, sy = b.h / 525;
+        if (dIm.complete && dIm.naturalWidth) ctx.drawImage(dIm, b.x + 431 * sx, b.y + 396 * sy, 87 * sx, 107 * sy);
+        const gG = G.current, armed = !!(gG && gG.p && (gG.p.wpn || (gG.rack && gG.rack.length)));
+        const lx = b.x + 474 * sx, ly = b.y + 398 * sy, pulse = 0.5 + 0.5 * Math.sin(performance.now() / 180);
+        if (armed) { ctx.fillStyle = `rgba(255,40,40,${0.35 + 0.65 * pulse})`; ctx.shadowColor = "#ff2a2a"; ctx.shadowBlur = 8; }
+        else { ctx.fillStyle = "rgba(60,255,120,0.85)"; ctx.shadowBlur = 0; }
+        ctx.beginPath(); ctx.arc(lx, ly, 3, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+        ctx.globalAlpha = alpha; return; }   // ADVANCED ARMS, painted
       const vIm = b.kind === "bandvenue" && G.venueImg && G.venueImg(); if (vIm && vIm.complete && vIm.naturalWidth) {
         ctx.drawImage(vIm, b.x, b.y, b.w, b.h);
         // THE DANCE FLOOR: the painted grid is covered, and redrawn in code so it pulses between magenta and cyan with the band's beat
@@ -40158,6 +40369,10 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
            Shrunk 6 units on each side so you can brush past a table rather than catching on a
            corner you cannot see from above. */
         if (g.inside.kind === "bandvenue") for (const r of VENUE_SOLID) list.push(venueBox(g.inside, r));   // the painted room's walls, bar and stage
+        if (g.inside.arms) {   // ADVANCED ARMS: the metal detector's two posts (you walk through the arch between them)
+          const pb = (x0, y0, x1, y1) => ({ x: g.inside.x + x0 / 948 * g.inside.w, y: g.inside.y + y0 / 525 * g.inside.h, w: (x1 - x0) / 948 * g.inside.w, h: (y1 - y0) / 525 * g.inside.h });
+          list.push(pb(428, 455, 440, 505), pb(508, 455, 520, 505));
+        }
         for (const p of plan.props) {
           /* `hard` is a box that was sized on purpose -- a ring rope is 28 thick and a bench is
              14 deep, and both of the rules below would have deleted them. Exact, not shrunk. */
@@ -46256,6 +46471,9 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
     ["pizza", "chicken", "soul", "taqueria", "noodle", "italian"].forEach((k) => { BIZ_MENU[k] = BIZ_MENU.diner; });
     ["grocer", "general", "news", "deli"].forEach((k) => { BIZ_MENU[k] = BIZ_MENU.corner; });
     // CYBERWARE: [label with what it does, price, "cyber:<slot id>"]. Buying one fits it at once (the buffs are in the Runner, see CYBER_KIT).
+    BIZ_MENU.arms = [["LASER RIFLE \u00b7 FULL-AUTO, OVERHEATS", 900, "arms:w2_laser_rifle"], ["ARC GAUNTLET \u00b7 SHOCK, 15% STUN", 600, "arms:w4_arc_gauntlet"],
+      ["THERMAL LANCE \u00b7 BURNS", 700, "arms:w5_thermal_lance"], ["SOUND GUN \u00b7 STUNS A CROWD", 650, "arms:w6_sound_gun"], ["STUN BATON \u00b7 30% STUN", 250, "arms:w7_stun_baton"],
+      ["ELECTRO-NET LAUNCHER \u00b7 HOLDS 30 SEC", 800, "arms:w8_electro_net_launcher"], ["PEPPER FOG CANISTER \u00b7 BLINDS", 300, "arms:w9_pepper_fog_canister"], ["FOAM GUN \u00b7 HOLDS 10 SEC", 350, "arms:w10_foam_gun"]];
     BIZ_MENU.clothier = CLOTHES_MENU.map((q) => [q[0] + " \u00b7 " + (q[2].slice(0, 2) === "jk" ? "JACKET" : q[2].slice(0, 2) === "sh" ? "SHIRT" : "HAT"), q[1], "cloth:" + q[2]]);
     BIZ_MENU.cyber = [["CYBER EYES \u00b7 LASER RANGE +30%", 900, "cyber:eyes"], ["CHEST PLATE \u00b7 20% LESS DAMAGE", 1200, "cyber:chest"], ["SPINAL LINK \u00b7 STUNS ON YOU HALF AS LONG", 1500, "cyber:spine"],
       ["L ARM SERVO \u00b7 LASER 12% FASTER", 700, "cyber:armL"], ["R ARM SERVO \u00b7 LASER 12% FASTER", 700, "cyber:armR"], ["L HAND MODS \u00b7 YOUR STUNS +25%", 500, "cyber:handL"],
@@ -46467,7 +46685,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
       if ((g.pinv || []).length) L.push({ id: "biz:sell:pockets:0", nm: "WHAT'S IN YOUR POCKETS (" + g.pinv.length + ")", val: g.pinv.length * 15 });
       return L; }
     function bizShopPanel() {
-      const S = g.shop; if (!S) return null; const b = S.b, M = b.cyber ? BIZ_MENU.cyber : b.clothier ? BIZ_MENU.clothier : BIZ_MENU[b.biz], e = econOf(b);
+      const S = g.shop; if (!S) return null; const b = S.b, M = b.arms ? BIZ_MENU.arms : b.cyber ? BIZ_MENU.cyber : b.clothier ? BIZ_MENU.clothier : BIZ_MENU[b.biz], e = econOf(b);
       if (g.bizView === "sell") { const L = sellList();
         return { title: (b.name || "THE PAWN SHOP") + " \u00b7 SELLING", face: null,
           text: g.bizSaid || (L.length ? "\u201cLet's see what you got.\u201d He has $" + Math.round(e.till).toLocaleString() + " in the till." : "\u201cYou got nothing I want.\u201d"),
@@ -46493,8 +46711,14 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
         if (e2.till < q.val) { g.bizSaid = "\u201cI ain't got that kind of cash on hand.\u201d"; return; }
         const [, , kind, arg] = id.split(":");
         if (kind === "bag") g.p.bag.splice(+arg, 1); else if (kind === "gun") g.rack = g.rack.filter((k) => k !== arg); else if (kind === "drug") { g.p.drugs[arg] = 0; } else g.pinv = [];
-        e2.till -= q.val; g.p.cash = (g.p.cash || 0) + q.val; g.bizSaid = "He turns it over, nods, counts out $" + q.val + ". You have $" + g.p.cash.toLocaleString() + "."; return; } const b = S.b, M = b.cyber ? BIZ_MENU.cyber : b.clothier ? BIZ_MENU.clothier : BIZ_MENU[b.biz] || [], it = M[+id.split(":")[2]]; if (!it) return; const e = econOf(b);
+        e2.till -= q.val; g.p.cash = (g.p.cash || 0) + q.val; g.bizSaid = "He turns it over, nods, counts out $" + q.val + ". You have $" + g.p.cash.toLocaleString() + "."; return; } const b = S.b, M = b.arms ? BIZ_MENU.arms : b.cyber ? BIZ_MENU.cyber : b.clothier ? BIZ_MENU.clothier : BIZ_MENU[b.biz] || [], it = M[+id.split(":")[2]]; if (!it) return; const e = econOf(b);
       if (it[2] === "sell") { g.bizView = "sell"; g.bizSaid = null; return; }
+      if (typeof it[2] === "string" && it[2].indexOf("arms:") === 0) {   // ADVANCED ARMS: the weapon goes into the rack
+        const wid = it[2].slice(5);
+        if ((g.rack || []).includes(wid)) { g.bizSaid = "\u201cThat one's already yours.\u201d"; return; }
+        const pr = price513(it[1]); if ((g.p.cash || 0) < pr) { g.bizSaid = "\u201c$" + pr + ". You're short.\u201d"; return; }
+        g.p.cash -= pr; e.till += pr; g.rack = g.rack || []; g.rack.push(wid);
+        g.bizSaid = "\u201cIt's yours. Y wheel, weapons.\u201d " + it[0].split(" \u00b7 ")[0] + " BOUGHT. $" + (g.p.cash || 0).toLocaleString() + " left."; return; }
       if (typeof it[2] === "string" && it[2].indexOf("cloth:") === 0) {   // CLOTHES: bought and put on at once (the Y wheel > CLOTHES to change)
         const cid = it[2].slice(6);
         if (RUNNER_API.hasCloth(cid)) { g.bizSaid = "\u201cYou own that one. Y wheel, clothes.\u201d"; return; }
@@ -72441,6 +72665,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
               else if (id === "save") { G.saveFn && G.saveFn(); setMapOpen(false); }   // LAYER 717: the flash says it, and the pause menu closes back to the game
               else if (id === "load") { G.loadFn && G.loadFn(); }
               else if (id === "clothes") { RUNNER_API.giveClothes(); }
+              else if (id === "entrance") { huntEntranceShow(HUNTER_ROSTER[0], "player", "THE HOOD"); }
               else if (id === "specials") { const g0 = G.current; if (g0) { g0.rack = g0.rack || []; ["w2_laser_rifle", "w4_arc_gauntlet", "w5_thermal_lance", "w6_sound_gun", "w7_stun_baton", "w8_electro_net_launcher", "w9_pepper_fog_canister", "w10_foam_gun"].forEach((k) => { if (!g0.rack.includes(k)) g0.rack.push(k); }); g0.pickupFlash = { nm: "CHEAT · FUTURE WEAPONS IN THE RACK", t: 2 }; } }
               else if (id === "travel") { const g0 = G.current, wp = RUNNER_API.waypoint(); if (!wp) { if (g0) g0.pickupFlash = { nm: "NO WAYPOINT SET", t: 2 }; } else if (g0 && g0.p) { g0.inside = null; g0.floor = 0; g0.mode = "foot"; g0.p.x = wp.x + 40; g0.p.y = wp.y + 40; g0.pickupFlash = { nm: "CHEAT · TRAVEL TO WAYPOINT", t: 2 }; } }   // the travel cheat: straight to the objective
               else if (id === "cash") { const g0 = G.current; if (g0 && g0.p) { g0.p.cash = (g0.p.cash || 0) + 5000; g0.pickupFlash = { nm: "lift:CHEAT \u00b7 +$5,000", t: 2 }; } }   // the cheat: money, the menu stays open
