@@ -18806,12 +18806,12 @@ const RUNNER_API = (function () {
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(a); ctx.drawImage(im, -4, -Wd / 2, L, Wd); ctx.restore();
   }
   /* DEBUG PANEL: shows the build, the weapon in hand, whether its sprite loaded, and which fire path the last shot took. */
-  const DBG = { el: null, last: "none" };
+  const DBG = { el: null, last: "none", pick: "none" };
   function dbgShow() {
     if (!DBG.el) { DBG.el = document.createElement("div"); DBG.el.style.cssText = "position:fixed;left:6px;bottom:6px;z-index:9999;background:rgba(0,0,0,0.75);color:#6ef0ff;font:11px monospace;padding:4px 6px;pointer-events:none;white-space:pre;line-height:1.35"; document.body.appendChild(DBG.el); }
     const hk = window.LION_GUN && window.LION_GUN.heldKey ? window.LION_GUN.heldKey() : "n/a";
     const src = heldSrcFor(); const im = src ? HELD_SRC[src] : null;
-    DBG.el.textContent = "BUILD dbg-3\nEQUIP " + RUNNER_EQUIP + "\nHELD(main) " + hk + "\nLASER drawn=" + LASER.drawn + " has=" + LASER.has + "\nSPRITE " + (src || "none") + "\nloaded " + (im ? (im.complete && im.naturalWidth > 0) : "n/a") + "\nlast shot " + DBG.last;
+    DBG.el.textContent = "BUILD dbg-3\nEQUIP " + RUNNER_EQUIP + "\nHELD(main) " + hk + "\nLASER drawn=" + LASER.drawn + " has=" + LASER.has + "\nSPRITE " + (src || "none") + "\nloaded " + (im ? (im.complete && im.naturalWidth > 0) : "n/a") + "\nRACK " + (RUNNER_RACK.list || []).length + " future: " + (RUNNER_RACK.list || []).filter((k) => SPECIAL[k]).join(",") + "\nlast pick " + DBG.pick + "\nlast shot " + DBG.last;
   }
   function drawSneakWalker(x, y) {
     if (walker.on) dbgShow();
@@ -22594,6 +22594,7 @@ const RUNNER_API = (function () {
     ctx.drawImage(hs, sleepDown.x - w / 2, sleepDown.y - H / 2 - h / 2, w, h);
   }
   function gearPick(k) {
+    DBG.pick = String(k);
     if (k === 'pack') { if (!packOn) return; packOff = !packOff; say(packOff ? 'BACKPACK TAKEN OFF. NOT SHOWING.' : 'BACKPACK ON.', 3); }
     else if (k === 'vest') { if (!vestHave || !vestSet) return; const on = !vestWorn; vestWorn = on; if (on && vestHp == null) vestHp = VEST_MAX; vestSet({ vestOn: on ? 1 : 0 }); say(on ? 'VEST ON. THE BLUE BAR IS YOUR VEST.' : 'VEST OFF.', 3); }
     else if (k === 'phone') { if (!phoneOwned) return; if (phoneHook) phoneHook(); }
