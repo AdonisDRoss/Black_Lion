@@ -4439,7 +4439,12 @@ function huntEntranceGarage() {
     let k = 0; const drive = () => {
       if (HUNT_ENT.phase !== "garage") return;
       k = Math.min(1, k + 0.012);
-      c.fillStyle = "#26262e"; c.fillRect(W * 0.1, H * 0.2, W * 0.8, H * 0.35);
+      // repaint the whole garage each frame: the picture may not have loaded when the scene first drew
+      c.fillStyle = "#0b0b10"; c.fillRect(0, 0, W, H);
+      const garIm2 = huntImg("garage"); if (garIm2.complete && garIm2.naturalWidth) c.drawImage(garIm2, 0, 0, W, H);
+      c.fillStyle = "rgba(0,0,0,0.25)"; c.fillRect(W * 0.1, H * 0.2, W * 0.8, H * 0.35);
+      c.fillStyle = "#e8c46a"; c.font = "bold 22px monospace"; c.textAlign = "center"; c.fillText("GARAGE", W / 2, H * 0.18);
+      c.font = "bold 18px monospace"; c.fillText("O", W * 0.25, H * 0.38 - 16); c.fillText("X", W * 0.8, H * 0.38 - 16);
       const cx = ox + (xx - ox) * k, cy = oy;
       c.fillStyle = "#9a9486"; c.fillRect(cx - 14, cy - 8, 28, 16);
       c.fillStyle = "#ffe14a"; c.fillRect(cx + 10, cy - 4, 4, 8);
