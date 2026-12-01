@@ -4329,8 +4329,23 @@ function huntFaceUrl(seed, cb) { const cell = huntFaceCell(seed); if (!cell) ret
   im.onload = () => { const cw = im.width / sh.cols, ch = im.height / sh.rows, c = document.createElement("canvas"); c.width = 96; c.height = 96; const x = c.getContext("2d"); x.imageSmoothingEnabled = false;
     x.drawImage(im, (i % sh.cols) * cw, Math.floor(i / sh.cols) * ch, cw, ch, 0, 0, 96, 96); cb(c.toDataURL()); };
   im.onerror = () => cb(null); im.src = ID_ART[sh.key]; }
+/* PORTRAITS: the same files the opening menu uses. The host is VERNON PIKE; each hunter's is assets/runner/opening_scene/hunter_<key>.png. */
+const HUNT_HOST_PIC = "assets/runner/portraits/host_portrait.png";
+function huntPortraitSrc(h) { return h.id === "apex" ? "assets/hunters/apex_portrait.png" : "assets/runner/opening_scene/hunter_" + h.id + ".png"; }
+const HUNT_PIECE = {};
+function huntPiece(id, part) { const k = id + "_" + part; if (!HUNT_PIECE[k]) { const im = new Image(); im.src = "assets/runner/hunters/" + k + ".png"; HUNT_PIECE[k] = im; } return HUNT_PIECE[k]; }
+// the hunter walking: legs swing, arms hang, torso in the middle. Apex is one whole picture.
+function huntWalkerDraw(c, x, y, id, t) {
+  if (id === "apex") { const im = huntImg("apex_full") || huntPiece("apex", "full"); if (im.complete && im.naturalWidth) { const h = 90, w = h * im.naturalWidth / im.naturalHeight; c.drawImage(im, x - w / 2, y - h / 2, w, h); } return; }
+  const H = 70, sw = Math.sin(t * 8) * 6;
+  const draw = (part, dx, dy, rot) => { const im = huntPiece(id, part); if (!im.complete || !im.naturalWidth) return; const h = H * (part === "torso" ? 0.5 : 0.4), w = h * im.naturalWidth / im.naturalHeight;
+    c.save(); c.translate(x + dx, y + dy); c.rotate(rot || 0); c.drawImage(im, -w / 2, -h / 2, w, h); c.restore(); };
+  draw("leg_L", -8, 26 + sw * 0.4, sw * 0.02); draw("leg_R", 8, 26 - sw * 0.4, -sw * 0.02);
+  draw("torso", 0, 0, 0);
+  draw("arm_L", -16, 2, sw * 0.03); draw("arm_R", 16, 2, -sw * 0.03);
+}
 const HUNT_IMGS = {};
-function huntImg(name) { if (!HUNT_IMGS[name]) { const im = new Image(); im.src = "assets/hunters/" + name + ".png"; HUNT_IMGS[name] = im; } return HUNT_IMGS[name]; }
+function huntImg(name) { if (!HUNT_IMGS[name]) { const im = new Image(); im.src = (name === "hall" || name === "garage" ? "assets/runner/hunters/" : "assets/hunters/") + name + ".png"; HUNT_IMGS[name] = im; } return HUNT_IMGS[name]; }
 function huntEntranceClose() {
   HUNT_ENT.timers.forEach((t) => clearTimeout(t)); HUNT_ENT.timers = [];
   if (HUNT_ENT.raf) cancelAnimationFrame(HUNT_ENT.raf); HUNT_ENT.raf = 0;
@@ -4362,10 +4377,10 @@ function huntEntranceShow(hunter, target, district) {
     '<div style="margin-top:6px;color:#9a9486">TARGET</div><div>' + (target === "player" ? "THE LION (YOU)" : "THE TEAMMATE") + '</div>' +
     '<div style="margin-top:6px;color:#9a9486">HEADING FOR</div><div>' + district + '</div>';
   HUNT_ENT.hunter = hunter; HUNT_ENT.target = target; HUNT_ENT.district = district; HUNT_ENT.lines = hunter.lines;
-  const hf = el.querySelector("#hunt-face"); if (hunter.id === "apex") hf.src = "assets/hunters/apex_portrait.png"; else huntFaceUrl(hunter.name, (u) => { if (u) hf.src = u; });
+  const hf = el.querySelector("#hunt-face"); hf.src = huntPortraitSrc(hunter); hf.onerror = () => huntFaceUrl(hunter.name, (u) => { if (u) hf.src = u; });
   HUNT_ENT.line = 0; HUNT_ENT.phase = "hall"; HUNT_ENT.t0 = performance.now();
   HUNT_ENT.typed = ""; HUNT_ENT.hunterFace = null;
-  if (hunter.id === "apex") HUNT_ENT.hunterFace = "assets/hunters/apex_portrait.png"; else huntFaceUrl(hunter.name, (u) => { HUNT_ENT.hunterFace = u; });
+  HUNT_ENT.hunterFace = huntPortraitSrc(hunter);
   huntEntranceTypeLine();
   huntEntranceDraw();
 }
@@ -4378,7 +4393,7 @@ function huntEntranceTypeLine() {
   const tick = () => {
     if (HUNT_ENT.el.style.display === "none") return;
     i++; box.innerHTML = '<div style="display:flex;gap:10px;align-items:center"><img class="sp-face" alt="" style="width:54px;height:54px;border:1px solid ' + (ln[0] === "HOST" ? "#e8c46a" : "#ff8a7a") + '"><div><div style="color:' + (ln[0] === "HOST" ? "#e8c46a" : "#ff8a7a") + ';font-size:12px;letter-spacing:0.1em">' + ln[0] + '</div><div>' + full.slice(0, i) + '</div></div></div><div style="font-size:11px;color:#7a7466;margin-top:6px">TAP TO CONTINUE</div>';
-    const spf = box.querySelector(".sp-face"); if (spf) { if (ln[0] === "HOST") { if (!HUNT_ENT.hostFace) huntFaceUrl("HOST", (u) => { HUNT_ENT.hostFace = u; if (spf.isConnected && u) spf.src = u; }); else spf.src = HUNT_ENT.hostFace; } else { if (HUNT_ENT.hunterFace) spf.src = HUNT_ENT.hunterFace; } }
+    const spf = box.querySelector(".sp-face"); if (spf) { if (ln[0] === "HOST") spf.src = HUNT_HOST_PIC; else { if (HUNT_ENT.hunterFace) spf.src = HUNT_ENT.hunterFace; } }
     if (i < full.length) HUNT_ENT.timers.push(setTimeout(tick, 26)); else HUNT_ENT.typing = false;
   };
   HUNT_ENT.typing = true; tick();
@@ -4401,10 +4416,7 @@ function huntEntranceDraw() {
   const t = (performance.now() - HUNT_ENT.t0) / 1000;
   const walk = Math.min(1, t / 6);   // the hunter walks the hall in about six seconds
   const hx = W * (0.05 + 0.85 * walk), hyy = hy + 20 + Math.sin(t * 9) * 2;
-  c.fillStyle = "#2a2a34"; c.fillRect(hx - 14, hyy - 40, 28, 56);   // body
-  c.fillStyle = "#c9a882"; c.beginPath(); c.arc(hx, hyy - 50, 11, 0, Math.PI * 2); c.fill();   // head
-  c.fillStyle = "#222"; c.fillRect(hx - 12, hyy - 58, 24, 8);   // hair
-  c.strokeStyle = "#ffe14a"; c.lineWidth = 2; c.beginPath(); c.moveTo(hx + 10, hyy - 24); c.lineTo(hx + 34, hyy - 26); c.stroke();   // the weapon
+  huntWalkerDraw(c, hx, hyy - 30, HUNT_ENT.hunter.id, t);   // the hunter, from their own body pieces
   if (walk >= 1 && HUNT_ENT.phase === "hall") { HUNT_ENT.phase = "fade"; HUNT_ENT.timers.push(setTimeout(huntEntranceGarage, 900)); }
   if (HUNT_ENT.phase === "hall") HUNT_ENT.raf = requestAnimationFrame(huntEntranceDraw);
 }
@@ -18773,9 +18785,18 @@ const RUNNER_API = (function () {
      The sprites are read from assets/runner/weapons/topdown/. They are drawn pointing right (east) at zero heading. */
   const HELD_IMG = {};
   function heldImg(id) { if (!HELD_IMG[id]) { const im = new Image(); im.src = "assets/runner/weapons/topdown/" + id + ".png"; HELD_IMG[id] = im; } return HELD_IMG[id]; }
+  const WPN_HW_ALIAS = { beretta: "pistol_auto", smg_hk: "mac10", sixgun: "revolver", sawn: "shotgun_short", pump: "shotgun_long", brass: "knuckles", pistol: "pistol_auto", shotgun: "shotgun_long", smg: "smg_uzi", rifle: "rifle_auto", uzi: "smg_uzi", ak: "rifle_auto", tommy: "smg_uzi" };
+  const HELD_SRC = {};
+  function heldSrcFor() {   // the future weapon's sprite, or the main-game gun's own top-down sprite (assets/weapons/hw_<key>.png)
+    if (RUNNER_EQUIP) return "assets/runner/weapons/topdown/" + RUNNER_EQUIP + ".png";
+    const mk = window.LION_GUN && window.LION_GUN.heldKey && window.LION_GUN.heldKey();
+    if (mk) return "assets/weapons/hw_" + (WPN_HW_ALIAS[mk] || mk) + ".png";
+    return null;
+  }
   function drawHeldWeapon(x, y) {
-    const id = RUNNER_EQUIP; if (!id) return;   // only the future weapon in hand: the laser pistol is drawn by the body art
-    const im = heldImg(id); if (!im.complete || !im.naturalWidth) return;
+    const src = heldSrcFor(); if (!src) return;
+    if (!HELD_SRC[src]) { const i0 = new Image(); i0.src = src; HELD_SRC[src] = i0; }
+    const im = HELD_SRC[src]; if (!im.complete || !im.naturalWidth) return;
     const a = walker.heading || 0, L = 30, Wd = L * im.naturalHeight / im.naturalWidth;
     const cx = x + Math.cos(a) * 14, cy = y + Math.sin(a) * 14;
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(a); ctx.drawImage(im, -4, -Wd / 2, L, Wd); ctx.restore();
@@ -22270,6 +22291,19 @@ const RUNNER_API = (function () {
       ctx.restore();
     }
   }
+  /* THE BALLISTIC SHOT (Runner): the main-game gun in hand fires here. A rifle or pistol hits the first foe on its line; a shotgun hits
+     everything in a cone in front. Each shot spends a round, and the hunters are stunned by it. */
+  const BAL = { last: 0 };
+  const BAL_RANGE = { pistol_compact: 240, pistol_large: 240, pistol_auto: 240, beretta: 240, pistol_saw: 200, pistol_sd: 240, revolver: 250, revolver_snub: 220, revolver_long: 280, shotgun_short: 150, shotgun_long: 190, smg_uzi: 260, smg_hk: 260, mac10: 260, rifle_auto: 420, rifle_bolt: 460 };
+  function fireBallistic(k) {
+    const now = performance.now(); if (now - BAL.last < 260) return true; BAL.last = now;
+    if (!(window.LION_GUN && window.LION_GUN.spend && window.LION_GUN.spend())) { say("EMPTY. RELOAD AT THE WHEEL.", 2); return true; }
+    const a = walker.heading || 0, dx = Math.cos(a), dy = Math.sin(a), px = walker.x, py = walker.y, range = BAL_RANGE[k] || 240;
+    if (/shotgun/.test(k)) { for (const q of foesIn(px, py, range)) { if (Math.cos(Math.atan2(q.y - py, q.x - px) - a) > 0.86) stunFoe(q, HUNT.stun); } }
+    else { const h = foeOnRay(px, py, dx, dy, range, 14); if (h) stunFoe(h, HUNT.stun); }
+    SFX.push({ k: "rifle", x0: px + dx * 14, y0: py + dy * 14, x1: px + dx * range, y1: py + dy * range, until: now + 90 });
+    return true;
+  }
   function fire(fromPunch) {   // fromPunch: the PUNCH button (B or F). It fires a pistol that is already out, but never draws one.
     if (PMB.inside) return false;   // LAYER 709: no shooting in the bar
     if (!walker.on && car && car.mode === 'ground' && car.sprite === FIS_CAR_IDX && RUN_ON && !lobby) return fireTurret();   // LAYER 757: in the FIS car, strike fires the guns
@@ -22277,6 +22311,7 @@ const RUNNER_API = (function () {
     if (fromPunch && LASER.has && !LASER.drawn && RUN_ON && walker.on && !lobby) return false;   // the pistol is away: the button punches
     if (LASER.has && !LASER.drawn && RUN_ON && walker.on && !lobby) { LASER.drawn = true; say('LASER PISTOL IN HAND. RB OR F TO FIRE.', 2.5); return true; }   // LAYER 683: the first press draws it
     if (PSTUN.t > 0 && walker.on) return true;   // LAYER 679: stunned, he cannot fire
+    if (!fromPunch && !RUNNER_EQUIP && walker.on && RUN_ON && !lobby) { const bk = window.LION_GUN && window.LION_GUN.heldKey && window.LION_GUN.heldKey(); if (bk) return fireBallistic(bk); }   // the main-game gun in hand
     if (!fromPunch && RUNNER_EQUIP && SPECIAL[RUNNER_EQUIP] && walker.on && RUN_ON && !lobby) return fireSpecial(RUNNER_EQUIP);   // a future weapon in hand: the fire button (not punch)
     if (!LASER.has || !RUN_ON || !walker.on || lobby) return houseThugPunch();   // LAYER 748: a fist in the house goes to the thugs
     const now = performance.now();
@@ -22545,7 +22580,7 @@ const RUNNER_API = (function () {
     else if (k === 'phone') { if (!phoneOwned) return; if (phoneHook) phoneHook(); }
     else if (k === 'hover') { if (hoverOwned) callHoverBike(); }
     else if (k.startsWith('wpn:')) { RUNNER_EQUIP = k.slice(4) === 'none' ? null : k.slice(4); if (RUNNER_EQUIP) LASER.drawn = false; say(RUNNER_EQUIP ? SPECIAL[RUNNER_EQUIP].name + ' IN HAND. RB FIRES IT.' : 'PISTOL IN HAND.', 3); }
-    else if (k.startsWith('gun:')) { const LG = window.LION_GUN; if (LG) LG.pick(k.slice(4)); say((LG ? LG.name(k.slice(4)) : 'GUN') + ' IN HAND. IN THE RUNNER THE PISTOL IS THE LASER.', 3); }
+    else if (k.startsWith('gun:')) { const LG = window.LION_GUN; RUNNER_EQUIP = null; LASER.drawn = false; if (LG) LG.pick(k.slice(4)); say((LG ? LG.name(k.slice(4)) : 'GUN') + ' IN HAND. IN THE RUNNER THE PISTOL IS THE LASER.', 3); }
     else if (k === 'box') { if (boxOwned && boxHook) boxHook(); }
     else if (k === 'mask') { if (!gasOwned) return; setMask(!mask); say(mask ? 'GAS MASK ON.' : 'GAS MASK OFF.', 3); }
     else if (k === 'bag') { if (!sleepOwned || lying) return; if (sleepDown) pickBag(); else putBag(); }   // LAYER 692: not while he lies on it
@@ -23661,7 +23696,7 @@ const RUNNER_API = (function () {
     touchBtn: (k, on) => { if (TOUCH.hasOwnProperty(k)) TOUCH[k] = !!on; },
     setRack: (list) => { RUNNER_RACK.list = Array.isArray(list) ? list.slice() : []; },
     fixRack: () => RUNNER_RACK.list.slice(),
-    equipped: () => !!RUNNER_EQUIP,
+    equipped: () => !!RUNNER_EQUIP || !!(window.LION_GUN && window.LION_GUN.heldKey && window.LION_GUN.heldKey()),
     drawnNow: () => !!LASER.drawn,
     grantGear: (k) => { if (k === "mask") gasOwned = true; else if (k === "bag") sleepOwned = true; else if (k === "phone") phoneOwned = true; else if (k === "laser") { LASER.has = true; LASER.locked = false; } else if (k === "pack") packOn = packOn || "daypack"; },
     hasGear: (k) => (k === "mask" ? gasOwned : k === "bag" ? sleepOwned : k === "phone" ? phoneOwned : k === "laser" ? !!LASER.has : k === "pack" ? !!packOn : false),
@@ -46579,7 +46614,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
     };
     G.loadGuns = (list) => { const g0 = G.current; if (g0) { g0.rack = (g0.rack || []).concat(list.filter((k) => !(g0.rack || []).includes(k))); } };
     G.gunName = (k) => { const e = BIZ_MENU.guns.find((q) => q[4] === k); return e ? e[0] : String(k).toUpperCase(); };
-    window.LION_GUN = { name: (k) => G.gunName(k), pick: (k) => G.pickGun && G.pickGun(k), upgOf: (w) => ((G.current && G.current.upg) || {})[w] || null, upg: () => (G.current && G.current.upg) || {}, setUpg: (o) => { const g0 = G.current; if (g0) g0.upg = o || {}; } };   // the bridge the Runner's wheel uses (G itself is not in its scope)
+    window.LION_GUN = { spend: () => { const g0 = G.current; if (!g0 || !g0.p || !(g0.p.ammo > 0)) return false; g0.p.ammo -= 1; return true; }, heldKey: () => { const p0 = G.current && G.current.p; return p0 && p0.wpn && !p0.holstered ? p0.wpn : null; }, name: (k) => G.gunName(k), pick: (k) => G.pickGun && G.pickGun(k), upgOf: (w) => ((G.current && G.current.upg) || {})[w] || null, upg: () => (G.current && G.current.upg) || {}, setUpg: (o) => { const g0 = G.current; if (g0) g0.upg = o || {}; } };   // the bridge the Runner's wheel uses (G itself is not in its scope)
     G.pickGun = (k) => { const g0 = G.current; if (!g0 || !g0.p || !(g0.rack || []).includes(k)) return; const A0 = (g0.ammoBy = g0.ammoBy || {}); if (g0.p.wpn && g0.p.wpn !== k) A0[g0.p.wpn] = g0.p.ammo; g0.p.wpn = k; g0.p.ammo = A0[k] || WPN_AMMO[k] || 6; g0.p.holstered = false; };
     ["pub", "tavern"].forEach((k) => { BIZ_MENU[k] = BIZ_MENU.bar; });
     ["pizza", "chicken", "soul", "taqueria", "noodle", "italian"].forEach((k) => { BIZ_MENU[k] = BIZ_MENU.diner; });
