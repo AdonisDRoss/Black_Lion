@@ -22313,6 +22313,8 @@ const RUNNER_API = (function () {
     return true;
   }
   function fire(fromPunch) {   // fromPunch: the PUNCH button (B or F). It fires a pistol that is already out, but never draws one.
+    // A FUTURE WEAPON IN HAND goes straight to its own shot, before the laser code can take the button. The punch button never fires it.
+    if (RUNNER_EQUIP && SPECIAL[RUNNER_EQUIP] && RUN_ON && walker.on && !lobby) { LASER.drawn = false; if (fromPunch) return false; return fireSpecial(RUNNER_EQUIP); }
     if (PMB.inside) return false;   // LAYER 709: no shooting in the bar
     if (!walker.on && car && car.mode === 'ground' && car.sprite === FIS_CAR_IDX && RUN_ON && !lobby) return fireTurret();   // LAYER 757: in the FIS car, strike fires the guns
     if (!walker.on && car && car.mode === 'ground' && CAR_FILES[car.sprite] && /^rtbike_/.test(CAR_FILES[car.sprite]) && RUN_ON && !lobby) return fireFromBike();   // LAYER 787: the dirt bike has no turret, but the pistol still fires straight ahead while riding
