@@ -4345,7 +4345,7 @@ function huntWalkerDraw(c, x, y, id, t) {
   draw("arm_L", -16, 2, sw * 0.03); draw("arm_R", 16, 2, -sw * 0.03);
 }
 const HUNT_IMGS = {};
-function huntImg(name) { if (!HUNT_IMGS[name]) { const im = new Image(); im.src = (name === "hall" || name === "garage" ? "assets/runner/hunters/" : "assets/hunters/") + name + ".png"; HUNT_IMGS[name] = im; } return HUNT_IMGS[name]; }
+function huntImg(name) { if (!HUNT_IMGS[name]) { const im = new Image(); im.src = (name === "hall" || name === "garage" || name.indexOf("veh_") === 0 ? "assets/runner/hunters/" : "assets/hunters/") + name + ".png"; HUNT_IMGS[name] = im; } return HUNT_IMGS[name]; }
 function huntEntranceClose() {
   HUNT_ENT.timers.forEach((t) => clearTimeout(t)); HUNT_ENT.timers = [];
   if (HUNT_ENT.raf) cancelAnimationFrame(HUNT_ENT.raf); HUNT_ENT.raf = 0;
@@ -4426,31 +4426,30 @@ function huntEntranceGarage() {
     HUNT_ENT.phase = "garage"; el.querySelector("#hunt-card").style.display = "none";
     el.querySelector("#hunt-black").style.opacity = "0";
     const cv = el.querySelector("#hunt-hall"); const W = cv.clientWidth || 800, H = cv.clientHeight || 600; cv.width = W; cv.height = H;
-    const c = cv.getContext("2d"); c.fillStyle = "#0b0b10"; c.fillRect(0, 0, W, H);
-    const garIm = huntImg("garage"); if (garIm.complete && garIm.naturalWidth) c.drawImage(garIm, 0, 0, W, H);
-    c.fillStyle = "rgba(0,0,0,0.25)"; c.fillRect(W * 0.1, H * 0.2, W * 0.8, H * 0.35);   // the garage floor, dimmed
-    c.fillStyle = "#e8c46a"; c.font = "bold 22px monospace"; c.textAlign = "center"; c.fillText("GARAGE", W / 2, H * 0.18);
-    // the car takes the hunter out: from the O, the car goes to the X
-    const ox = W * 0.25, oy = H * 0.38, xx = W * 0.8, xy = H * 0.38;
-    c.fillStyle = "#e8c46a"; c.beginPath(); c.arc(ox, oy, 8, 0, Math.PI * 2); c.stroke(); c.strokeStyle = "#e8c46a"; c.beginPath(); c.arc(ox, oy, 10, 0, Math.PI * 2); c.stroke();
-    c.font = "bold 18px monospace"; c.fillText("O", ox, oy - 16); c.fillText("X", xx, xy - 16);
-    const vIm = huntImg("veh_" + HUNT_ENT.hunter.id); if (vIm.complete && vIm.naturalWidth) { const vh = H * 0.16, vw = vh * vIm.naturalWidth / vIm.naturalHeight; c.drawImage(vIm, W * 0.5 - vw / 2, H * 0.3 - vh / 2, vw, vh); }
-    c.font = "bold 13px monospace"; c.fillStyle = "#e8c46a"; c.fillText(HUNT_ENT.hunter.vehicle, W * 0.5, H * 0.3 + H * 0.12); c.font = "bold 18px monospace"; c.fillText("Y", W * 0.5, H * 0.3 - H * 0.12);   // the hunter's car, waiting at the Y
-    let k = 0; const drive = () => {
+    const c = cv.getContext("2d");
+    const hunter = HUNT_ENT.hunter, T0 = performance.now();
+    const H_SPOT = { x: W * 0.5, y: H * 0.42 };      // the H: where the car waits
+    const SOUTH = { x: W * 0.5, y: H * 1.15 };       // the south door
+    const frame = () => {
       if (HUNT_ENT.phase !== "garage") return;
-      k = Math.min(1, k + 0.012);
-      // repaint the whole garage each frame: the picture may not have loaded when the scene first drew
+      const t = (performance.now() - T0) / 1000;
       c.fillStyle = "#0b0b10"; c.fillRect(0, 0, W, H);
-      const garIm2 = huntImg("garage"); if (garIm2.complete && garIm2.naturalWidth) c.drawImage(garIm2, 0, 0, W, H);
-      c.fillStyle = "rgba(0,0,0,0.25)"; c.fillRect(W * 0.1, H * 0.2, W * 0.8, H * 0.35);
-      c.fillStyle = "#e8c46a"; c.font = "bold 22px monospace"; c.textAlign = "center"; c.fillText("GARAGE", W / 2, H * 0.18);
-      c.font = "bold 18px monospace"; c.fillText("O", W * 0.25, H * 0.38 - 16); c.fillText("X", W * 0.8, H * 0.38 - 16);
-      const cx = ox + (xx - ox) * k, cy = oy;
-      c.fillStyle = "#9a9486"; c.fillRect(cx - 14, cy - 8, 28, 16);
-      c.fillStyle = "#ffe14a"; c.fillRect(cx + 10, cy - 4, 4, 8);
-      if (k < 1) HUNT_ENT.raf = requestAnimationFrame(drive); else HUNT_ENT.timers.push(setTimeout(huntEntranceReturn, 400));
+      const gi = huntImg("garage"); if (gi.complete && gi.naturalWidth) c.drawImage(gi, 0, 0, W, H);
+      c.fillStyle = "#e8c46a"; c.font = "bold 22px monospace"; c.textAlign = "center"; c.fillText("GARAGE", W / 2, H * 0.1);
+      // the hunter walks to the H, then climbs into the car (fades into it)
+      const walkT = Math.min(1, t / 1.6);
+      const wx = -40 + (H_SPOT.x + 0 + 40) * walkT, wy = H_SPOT.y + 12;
+      if (t < 2.0) { c.save(); c.globalAlpha = t < 1.6 ? 1 : Math.max(0, 1 - (t - 1.6) / 0.4); huntWalkerDraw(c, wx, wy, hunter.id, t); c.restore(); }
+      // the car: waits on the H, then drives out of the south door
+      let cx = H_SPOT.x, cy = H_SPOT.y;
+      if (t >= 2.0) { const k = Math.min(1, (t - 2.0) / 1.6); cy = H_SPOT.y + (SOUTH.y - H_SPOT.y) * k; }
+      const vi = huntImg("veh_" + hunter.id);
+      if (vi.complete && vi.naturalWidth) { const vh = H * 0.16, vw = vh * vi.naturalWidth / vi.naturalHeight; c.drawImage(vi, cx - vw / 2, cy - vh / 2, vw, vh); }
+      c.font = "bold 13px monospace"; c.fillStyle = "#e8c46a"; c.fillText(hunter.vehicle, W / 2, H * 0.92);
+      if (t >= 3.8) { HUNT_ENT.phase = "exit"; huntEntranceReturn(); return; }
+      HUNT_ENT.raf = requestAnimationFrame(frame);
     };
-    drive();
+    frame();
   }, 700));
 }
 function huntEntranceReturn() {
@@ -18806,7 +18805,16 @@ const RUNNER_API = (function () {
     const cx = x + Math.cos(a) * 14, cy = y + Math.sin(a) * 14;
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(a); ctx.drawImage(im, -4, -Wd / 2, L, Wd); ctx.restore();
   }
+  /* DEBUG PANEL: shows the build, the weapon in hand, whether its sprite loaded, and which fire path the last shot took. */
+  const DBG = { el: null, last: "none" };
+  function dbgShow() {
+    if (!DBG.el) { DBG.el = document.createElement("div"); DBG.el.style.cssText = "position:fixed;left:6px;bottom:6px;z-index:9999;background:rgba(0,0,0,0.75);color:#6ef0ff;font:11px monospace;padding:4px 6px;pointer-events:none;white-space:pre;line-height:1.35"; document.body.appendChild(DBG.el); }
+    const hk = window.LION_GUN && window.LION_GUN.heldKey ? window.LION_GUN.heldKey() : "n/a";
+    const src = heldSrcFor(); const im = src ? HELD_SRC[src] : null;
+    DBG.el.textContent = "BUILD dbg-3\nEQUIP " + RUNNER_EQUIP + "\nHELD(main) " + hk + "\nLASER drawn=" + LASER.drawn + " has=" + LASER.has + "\nSPRITE " + (src || "none") + "\nloaded " + (im ? (im.complete && im.naturalWidth > 0) : "n/a") + "\nlast shot " + DBG.last;
+  }
   function drawSneakWalker(x, y) {
+    if (walker.on) dbgShow();
     const s = RUN_SNEAK ? 0.78 : 1, jh = jumpH();
     if (jh > 0) { ctx.save(); ctx.fillStyle = 'rgba(0,0,0,' + (0.32 - 0.16 * jh) + ')'; ctx.beginPath(); ctx.ellipse(x, y + 6, 15 * (1 - 0.25 * jh), 6 * (1 - 0.25 * jh), 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }   // the shadow stays on the ground
     ctx.save(); ctx.translate(x, y - 20 * jh * JUMP.amp); ctx.scale(s * (1 + 0.14 * jh), s * (1 + 0.14 * jh)); ctx.translate(-x, -y);   // the jump: up and a little bigger
@@ -22304,6 +22312,7 @@ const RUNNER_API = (function () {
   const BAL = { last: 0 };
   const BAL_RANGE = { pistol_compact: 240, pistol_large: 240, pistol_auto: 240, beretta: 240, pistol_saw: 200, pistol_sd: 240, revolver: 250, revolver_snub: 220, revolver_long: 280, shotgun_short: 150, shotgun_long: 190, smg_uzi: 260, smg_hk: 260, mac10: 260, rifle_auto: 420, rifle_bolt: 460 };
   function fireBallistic(k) {
+    DBG.last = "ballistic " + k;
     const now = performance.now(); if (now - BAL.last < 260) return true; BAL.last = now;
     if (!(window.LION_GUN && window.LION_GUN.spend && window.LION_GUN.spend())) { say("EMPTY. RELOAD AT THE WHEEL.", 2); return true; }
     const a = walker.heading || 0, dx = Math.cos(a), dy = Math.sin(a), px = walker.x, py = walker.y, range = BAL_RANGE[k] || 240;
@@ -22314,7 +22323,7 @@ const RUNNER_API = (function () {
   }
   function fire(fromPunch) {   // fromPunch: the PUNCH button (B or F). It fires a pistol that is already out, but never draws one.
     // A FUTURE WEAPON IN HAND goes straight to its own shot, before the laser code can take the button. The punch button never fires it.
-    if (RUNNER_EQUIP && SPECIAL[RUNNER_EQUIP] && RUN_ON && walker.on && !lobby) { LASER.drawn = false; if (fromPunch) return false; return fireSpecial(RUNNER_EQUIP); }
+    if (RUNNER_EQUIP && SPECIAL[RUNNER_EQUIP] && RUN_ON && walker.on && !lobby) { LASER.drawn = false; if (fromPunch) return false; DBG.last = "future " + RUNNER_EQUIP; return fireSpecial(RUNNER_EQUIP); }
     if (PMB.inside) return false;   // LAYER 709: no shooting in the bar
     if (!walker.on && car && car.mode === 'ground' && car.sprite === FIS_CAR_IDX && RUN_ON && !lobby) return fireTurret();   // LAYER 757: in the FIS car, strike fires the guns
     if (!walker.on && car && car.mode === 'ground' && CAR_FILES[car.sprite] && /^rtbike_/.test(CAR_FILES[car.sprite]) && RUN_ON && !lobby) return fireFromBike();   // LAYER 787: the dirt bike has no turret, but the pistol still fires straight ahead while riding
@@ -22328,7 +22337,7 @@ const RUNNER_API = (function () {
     if (now - LASER.lastFire < 450 * (1 - 0.12 * cybN('armL', 'armR'))) return true;   // the arm servos
     LASER.lastFire = now;
     const mmL = modMul('laser'), rng = LASER_RANGE * (cyb('eyes') ? 1.3 : 1) * mmL.range, stunSec = Math.round(HUNT.stun * (1 + 0.25 * cybN('handL', 'handR')) * mmL.stun * 10) / 10;   // the eyes, the hand mods
-    playLaserShot(); TUT.shots++;   // the night run's lesson on firing counts this shot
+    DBG.last = "laser"; playLaserShot(); TUT.shots++;   // the night run's lesson on firing counts this shot
     const aim = aimAngle();   // LAYER 683: toward the locked target, or the way he faces
     const dx = Math.cos(aim), dy = Math.sin(aim);
     const ox = walker.x + dx * 18, oy = walker.y + dy * 18, kill = LASER.mode === 'kill';
@@ -22364,7 +22373,7 @@ const RUNNER_API = (function () {
     if (now - LASER.lastFire < 450 * (1 - 0.12 * cybN('armL', 'armR'))) return true;   // the arm servos
     LASER.lastFire = now;
     const mmL = modMul('laser'), rng = LASER_RANGE * (cyb('eyes') ? 1.3 : 1) * mmL.range, stunSec = Math.round(HUNT.stun * (1 + 0.25 * cybN('handL', 'handR')) * mmL.stun * 10) / 10;   // the eyes, the hand mods
-    playLaserShot(); TUT.shots++;   // the night run's lesson on firing counts this shot
+    DBG.last = "laser"; playLaserShot(); TUT.shots++;   // the night run's lesson on firing counts this shot
     const aim = car.heading || 0;
     const dx = Math.cos(aim), dy = Math.sin(aim);
     const ox = car.x + dx * 30, oy = car.y + dy * 30, kill = LASER.mode === 'kill';
