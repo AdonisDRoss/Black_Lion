@@ -16612,8 +16612,7 @@ const RUNNER_API = (function () {
   function brokerPos(b) { const q = venuePt(b, 92, 440); return q; }
   function brokerNear() { if (!runnerInside || runnerInside.kind !== "bandvenue" || !walker.on) return false; const q = brokerPos(runnerInside); return Math.hypot(walker.x - q.x, walker.y - q.y) < 80; }
   function brokerTalk() {
-    const g0 = G.current;
-    G.pickOpen && G.pickOpen("broker");
+    if (window.LION_GUN && window.LION_GUN.open) window.LION_GUN.open("broker");   // the broker's menu, through the bridge
   }
   function drawVenueBroker(c, b) {   // the broker, and the pipes over him
     const q = brokerPos(b); drawMate(c, Object.assign(BROKER, { x: q.x, y: q.y }));
@@ -23784,7 +23783,7 @@ const RUNNER_API = (function () {
       RUNNER_API.setLook(d.look);
       if (d.profile) RUNNER_LOOK.profile = d.profile;   // the photo he picked, restored last so nothing re-rolls it
       if (d.mods && window.LION_GUN) window.LION_GUN.setUpg(d.mods);   // the weapon mods come back with the slot
-      if (Array.isArray(d.guns)) { RUNNER_RACK.list = d.guns.slice(); if (G.loadGuns) G.loadGuns(d.guns); }   // the guns come back on the wheel and in the rack
+      if (Array.isArray(d.guns)) { RUNNER_RACK.list = d.guns.slice(); if (window.LION_GUN && window.LION_GUN.loadGuns) window.LION_GUN.loadGuns(d.guns); }   // the guns come back on the wheel and in the rack
       runnerCash = +d.cash || 0;
       if (d.mission) MISSION.stage = d.mission;
       if (d.tess) Object.assign(TESS_ST, d.tess);
@@ -46621,7 +46620,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
     };
     G.loadGuns = (list) => { const g0 = G.current; if (g0) { g0.rack = (g0.rack || []).concat(list.filter((k) => !(g0.rack || []).includes(k))); } };
     G.gunName = (k) => { const e = BIZ_MENU.guns.find((q) => q[4] === k); return e ? e[0] : String(k).toUpperCase(); };
-    window.LION_GUN = { spend: () => { const g0 = G.current; if (!g0 || !g0.p || !(g0.p.ammo > 0)) return false; g0.p.ammo -= 1; return true; }, heldKey: () => { const p0 = G.current && G.current.p; return p0 && p0.wpn && !p0.holstered ? p0.wpn : null; }, name: (k) => G.gunName(k), pick: (k) => G.pickGun && G.pickGun(k), upgOf: (w) => ((G.current && G.current.upg) || {})[w] || null, upg: () => (G.current && G.current.upg) || {}, setUpg: (o) => { const g0 = G.current; if (g0) g0.upg = o || {}; } };   // the bridge the Runner's wheel uses (G itself is not in its scope)
+    window.LION_GUN = { open: (k) => { if (G.pickOpen) G.pickOpen(k); }, loadGuns: (list) => { if (G.loadGuns) G.loadGuns(list); }, spend: () => { const g0 = G.current; if (!g0 || !g0.p || !(g0.p.ammo > 0)) return false; g0.p.ammo -= 1; return true; }, heldKey: () => { const p0 = G.current && G.current.p; return p0 && p0.wpn && !p0.holstered ? p0.wpn : null; }, name: (k) => G.gunName(k), pick: (k) => G.pickGun && G.pickGun(k), upgOf: (w) => ((G.current && G.current.upg) || {})[w] || null, upg: () => (G.current && G.current.upg) || {}, setUpg: (o) => { const g0 = G.current; if (g0) g0.upg = o || {}; } };   // the bridge the Runner's wheel uses (G itself is not in its scope)
     G.pickGun = (k) => { const g0 = G.current; if (!g0 || !g0.p || !(g0.rack || []).includes(k)) return; const A0 = (g0.ammoBy = g0.ammoBy || {}); if (g0.p.wpn && g0.p.wpn !== k) A0[g0.p.wpn] = g0.p.ammo; g0.p.wpn = k; g0.p.ammo = A0[k] || WPN_AMMO[k] || 6; g0.p.holstered = false; };
     ["pub", "tavern"].forEach((k) => { BIZ_MENU[k] = BIZ_MENU.bar; });
     ["pizza", "chicken", "soul", "taqueria", "noodle", "italian"].forEach((k) => { BIZ_MENU[k] = BIZ_MENU.diner; });
