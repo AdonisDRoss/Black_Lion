@@ -22198,6 +22198,9 @@ const RUNNER_API = (function () {
     w9_pepper_fog_canister:  { name: "PEPPER FOG", kind: "fog", range: 150 },
     w10_foam_gun:            { name: "FOAM GUN", kind: "foam", range: 130 },
   };
+  // the icon file for each future weapon, in assets/runner/weapons/icons/ (the same names the icon folder uses)
+  const SPECIAL_ICON = { w1_laser_pistol: "i1_laser_pistol", w2_laser_rifle: "i2_laser_rifle", w4_arc_gauntlet: "i4_arc_gauntlet", w5_thermal_lance: "i5_thermal_lance",
+    w6_sound_gun: "i6_sound_gun", w7_stun_baton: "i7_stun_baton", w8_electro_net_launcher: "i8_electro_net_launcher", w9_pepper_fog_canister: "i9_pepper_fog_canister", w10_foam_gun: "i10_foam_gun" };
   let RUNNER_EQUIP = null;            // the future weapon in hand, or null for the pistol
   /* THE MODS, as the Runner's weapons use them. oc: overclock (more damage and stun, more heat); lens: wide-band (more range);
      cool: coolant loop (heat drops faster, shorter wait between shots). Ballistic mods are recorded but not yet on the main guns. */
@@ -22470,7 +22473,7 @@ const RUNNER_API = (function () {
         out.push({ label: c.name, sub: slot.toUpperCase() + (on ? ' · ON · PICK TO TAKE OFF' : ' · PICK TO WEAR'), icon: PD_ART['cl_' + id] || null, id: 'gear:cl:' + id }); }
       out.push(back('top')); return out;
     }
-    if (cat === 'weapons') return [...laserItems(), ...(RUNNER_RACK.list || []).map((k) => SPECIAL[k] ? { label: SPECIAL[k].name, sub: RUNNER_EQUIP === k ? 'IN HAND' : 'OWNED · PICK TO HOLD IT', icon: null, id: 'wpn:' + k } : { label: (window.LION_GUN ? window.LION_GUN.name(k) : k.toUpperCase()), sub: 'OWNED · PICK TO HOLD IT', icon: null, id: 'gun:' + k }), ...(RUNNER_EQUIP ? [{ label: 'PISTOL', sub: 'PUT THE FUTURE WEAPON AWAY', icon: null, id: 'wpn:none' }] : []), back('top')];
+    if (cat === 'weapons') return [...laserItems(), ...(RUNNER_RACK.list || []).map((k) => SPECIAL[k] ? { label: SPECIAL[k].name, sub: RUNNER_EQUIP === k ? 'IN HAND' : 'OWNED · PICK TO HOLD IT', icon: 'assets/runner/weapons/icons/' + (SPECIAL_ICON[k] || 'i1_laser_pistol') + '.png', id: 'wpn:' + k } : { label: (window.LION_GUN ? window.LION_GUN.name(k) : k.toUpperCase()), sub: 'OWNED · PICK TO HOLD IT', icon: (window.LION_GUN && window.LION_GUN.iconOf ? window.LION_GUN.iconOf(k) : null), id: 'gun:' + k }), ...(RUNNER_EQUIP ? [{ label: 'PISTOL', sub: 'PUT THE FUTURE WEAPON AWAY', icon: null, id: 'wpn:none' }] : []), back('top')];
     if (cat === 'equipment') {
       const out = [];
       if (packOn) out.push({ label: packOff ? 'PUT ON BACKPACK' : 'TAKE OFF BACKPACK', sub: PACK_KIND[packOn].name + (packOff ? ' · OFF, NOT SHOWING' : ' · ON YOUR BACK'), icon: PD_ART['pk_' + packOn] || null, id: 'gear:pack' });
@@ -24087,7 +24090,7 @@ function PauseTabBody({ tab, padSel, acts, card }) {
       </div>
     );
   }
-  const opts = [['recon', 'RECON', 'the scan log'], ['save', 'SAVE GAME', 'write the game to this slot'], ['load', 'LOAD GAME', 'put back the last save'], ['quit', 'QUIT GAME', 'back to the title'], ['cash', 'CHEAT · ADD $5,000', 'for testing: tap as often as you like'], ['clothes', 'CHEAT · ALL CLOTHES', 'every jacket, shirt and hat: Y wheel > CLOTHES'], ['travel', 'CHEAT · TRAVEL TO WAYPOINT', 'jump to the marked objective, on foot'], ['specials', 'CHEAT · ALL FUTURE WEAPONS', 'every w2 to w9 weapon: Y wheel > WEAPONS'], ['entrance', 'CHEAT · HUNTER ENTRANCE', 'plays the host, the hall and the car']];
+  const opts = [['recon', 'RECON', 'the scan log'], ['save', 'SAVE GAME', 'write the game to this slot'], ['load', 'LOAD GAME', 'put back the last save'], ['quit', 'QUIT GAME', 'back to the title'], ['cash', 'CHEAT · ADD $5,000', 'for testing: tap as often as you like'], ['clothes', 'CHEAT · ALL CLOTHES', 'every jacket, shirt and hat: Y wheel > CLOTHES'], ['travel', 'CHEAT · TRAVEL TO WAYPOINT', 'jump to the marked objective, on foot'], ['specials', 'CHEAT · ALL FUTURE WEAPONS', 'every w2 to w9 weapon: Y wheel > WEAPONS'], ['ballistic', 'CHEAT · ALL BALLISTIC GUNS', 'every gun in the game: Y wheel > WEAPONS'], ['entrance', 'CHEAT · HUNTER ENTRANCE', 'plays the host, the hall and the car']];
   return (
     <div style={{ ...frame, flexDirection: 'column', width: 'min(60vw, 520px)' }} onClick={(e) => e.stopPropagation()}>
       <div style={head}>SYSTEM</div>
@@ -26563,7 +26566,7 @@ export default function IronLionLayer004() {
   // LAYER 690: the runner's A can run the world's action (stairs, doors, objects) on foot
       if (!onRun675 && press(0)) doAction();
       // LAYER 683: B punches. In Runner Mode B takes off or lands the bike, so it punches only while he is on foot.
-      if (press(1)) { if (onRun675) { if (RUNNER_API.onFoot() && G.strikeFn) { if (!RUNNER_API.equipped() && !RUNNER_API.drawnNow() && G.current && G.current.p) G.current.p.holstered = true; G.strikeFn(); } } /* B with nothing drawn: holstered, so the punch goes through */ else if (!closeSomething() && G.strikeFn) G.strikeFn(); }
+      if (press(1)) { if (onRun675) { if (RUNNER_API.onFoot() && G.strikeFn) { const pp = G.current && G.current.p, was = pp && pp.holstered; if (pp) pp.holstered = true; G.strikeFn(); if (pp) pp.holstered = was; } } /* B with nothing drawn: holstered, so the punch goes through */ else if (!closeSomething() && G.strikeFn) G.strikeFn(); }
       const rel = (i) => !B(i) && was[i];                       // only touch a key on a press or a release, so the keyboard still works
       if (!onRun675 && press(2)) K[" "] = true; if (rel(2)) K[" "] = false;
       // LAYER 683: in Runner Mode Y opens the wheel, LB is the target (read by the runner), and RB punches on foot until he has the pistol
@@ -43764,7 +43767,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
          turned out to a robbery. They were carrying the whole time; the tommy gun was simply
          only drawn in the second after firing. `hxArt` is what marks a hench plate, so this
          covers every pool at once and none of the ordinary peds. */
-      if (m.x != null && m.wpn && wIconOf(m.wpn)) (g.wIcons = g.wIcons || []).push(m);   // layer 486: armed = the icon over his head, drawn or not
+      if (m !== g.p && m.x != null && m.wpn && wIconOf(m.wpn)) (g.wIcons = g.wIcons || []).push(m);   // not over the player's own head   // layer 486: armed = the icon over his head, drawn or not
       /* Drawn only while drawnT runs: it is raised when a target is in range and on each shot, and drops off after. Holstering
          puts it out of the hand for everyone, the rogue crews too. */
       if (!(m.drawnT > 0)) return;
@@ -46620,7 +46623,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
     };
     G.loadGuns = (list) => { const g0 = G.current; if (g0) { g0.rack = (g0.rack || []).concat(list.filter((k) => !(g0.rack || []).includes(k))); } };
     G.gunName = (k) => { const e = BIZ_MENU.guns.find((q) => q[4] === k); return e ? e[0] : String(k).toUpperCase(); };
-    window.LION_GUN = { open: (k) => { if (G.pickOpen) G.pickOpen(k); }, loadGuns: (list) => { if (G.loadGuns) G.loadGuns(list); }, spend: () => { const g0 = G.current; if (!g0 || !g0.p || !(g0.p.ammo > 0)) return false; g0.p.ammo -= 1; return true; }, heldKey: () => { const p0 = G.current && G.current.p; return p0 && p0.wpn && !p0.holstered ? p0.wpn : null; }, name: (k) => G.gunName(k), pick: (k) => G.pickGun && G.pickGun(k), upgOf: (w) => ((G.current && G.current.upg) || {})[w] || null, upg: () => (G.current && G.current.upg) || {}, setUpg: (o) => { const g0 = G.current; if (g0) g0.upg = o || {}; } };   // the bridge the Runner's wheel uses (G itself is not in its scope)
+    window.LION_GUN = { iconOf: (k) => { const ic = wIconOf(k); return ic ? "assets/weapons/" + ic + ".png" : null; }, open: (k) => { if (G.pickOpen) G.pickOpen(k); }, loadGuns: (list) => { if (G.loadGuns) G.loadGuns(list); }, spend: () => { const g0 = G.current; if (!g0 || !g0.p || !(g0.p.ammo > 0)) return false; g0.p.ammo -= 1; return true; }, heldKey: () => { const p0 = G.current && G.current.p; return p0 && p0.wpn && !p0.holstered ? p0.wpn : null; }, name: (k) => G.gunName(k), pick: (k) => G.pickGun && G.pickGun(k), upgOf: (w) => ((G.current && G.current.upg) || {})[w] || null, upg: () => (G.current && G.current.upg) || {}, setUpg: (o) => { const g0 = G.current; if (g0) g0.upg = o || {}; } };   // the bridge the Runner's wheel uses (G itself is not in its scope)
     G.pickGun = (k) => { const g0 = G.current; if (!g0 || !g0.p || !(g0.rack || []).includes(k)) return; const A0 = (g0.ammoBy = g0.ammoBy || {}); if (g0.p.wpn && g0.p.wpn !== k) A0[g0.p.wpn] = g0.p.ammo; g0.p.wpn = k; g0.p.ammo = A0[k] || WPN_AMMO[k] || 6; g0.p.holstered = false; };
     ["pub", "tavern"].forEach((k) => { BIZ_MENU[k] = BIZ_MENU.bar; });
     ["pizza", "chicken", "soul", "taqueria", "noodle", "italian"].forEach((k) => { BIZ_MENU[k] = BIZ_MENU.diner; });
@@ -72823,6 +72826,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
               else if (id === "load") { G.loadFn && G.loadFn(); }
               else if (id === "clothes") { RUNNER_API.giveClothes(); }
               else if (id === "entrance") { huntEntranceShow(HUNTER_ROSTER[0], "player", "THE HOOD"); }
+              else if (id === "ballistic") { const g0 = G.current; if (g0) { g0.rack = g0.rack || []; Object.keys(WPN_AMMO).forEach((k) => { if (!g0.rack.includes(k)) g0.rack.push(k); }); g0.pickupFlash = { nm: "CHEAT · ALL BALLISTIC GUNS IN THE RACK", t: 2 }; } }
               else if (id === "specials") { const g0 = G.current; if (g0) { g0.rack = g0.rack || []; ["w2_laser_rifle", "w4_arc_gauntlet", "w5_thermal_lance", "w6_sound_gun", "w7_stun_baton", "w8_electro_net_launcher", "w9_pepper_fog_canister", "w10_foam_gun"].forEach((k) => { if (!g0.rack.includes(k)) g0.rack.push(k); }); g0.pickupFlash = { nm: "CHEAT · FUTURE WEAPONS IN THE RACK", t: 2 }; } }
               else if (id === "travel") { const g0 = G.current, wp = RUNNER_API.waypoint(); if (!wp) { if (g0) g0.pickupFlash = { nm: "NO WAYPOINT SET", t: 2 }; } else if (g0 && g0.p) { g0.inside = null; g0.floor = 0; g0.mode = "foot"; g0.p.x = wp.x + 40; g0.p.y = wp.y + 40; g0.pickupFlash = { nm: "CHEAT · TRAVEL TO WAYPOINT", t: 2 }; } }   // the travel cheat: straight to the objective
               else if (id === "cash") { const g0 = G.current; if (g0 && g0.p) { g0.p.cash = (g0.p.cash || 0) + 5000; g0.pickupFlash = { nm: "lift:CHEAT \u00b7 +$5,000", t: 2 }; } }   // the cheat: money, the menu stays open
