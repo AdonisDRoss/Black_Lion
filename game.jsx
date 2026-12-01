@@ -22222,7 +22222,7 @@ const RUNNER_API = (function () {
       HEAT.last = now; HEAT.v += 6 * mm.heat; if (HEAT.v >= 100) { HEAT.v = 100; HEAT.locked = now + 3000; say("RIFLE OVERHEATED. COOLING.", 2); }
       const hit = foeOnRay(px, py, dx, dy, LASER_RANGE * 1.4 * mm.range, 14);
       if (hit) stunFoe(hit, HUNT.stun * mm.stun);
-      SFX.push({ k: "rifle", x0: px, y0: py, x1: px + dx * LASER_RANGE * 1.4 * mm.range, y1: py + dy * LASER_RANGE * 1.4 * mm.range, until: now + 110 });
+      SFX.push({ k: "rifle", x0: px, y0: py, x1: px + dx * LASER_RANGE * 1.4 * mm.range, y1: py + dy * LASER_RANGE * 1.4 * mm.range, until: now + 160, life: 160 });
       return true;
     }
     if (W.kind === "arc" || W.kind === "lance" || W.kind === "baton") {
@@ -22260,7 +22260,7 @@ const RUNNER_API = (function () {
     const now = performance.now();
     for (let i = SFX.length - 1; i >= 0; i--) {
       const f = SFX[i]; if (f.until < now) { SFX.splice(i, 1); continue; }
-      const t = 1 - (f.until - now) / 900, al = Math.max(0, 1 - t);
+      const LIFE = f.life || 900, t = Math.min(1, Math.max(0, 1 - (f.until - now) / LIFE)), al = 1 - t;
       // the drawn art for each effect (assets/runner/fx), moved in code: it grows, turns and flickers as it goes
       const FXI = { arc: "fx_arc", net: "fx_net", fog: "fx_fog", foam: "fx_foam", sound: "fx_sound" }[f.k];
       if (FXI) {
@@ -22306,7 +22306,7 @@ const RUNNER_API = (function () {
     const a = walker.heading || 0, dx = Math.cos(a), dy = Math.sin(a), px = walker.x, py = walker.y, range = BAL_RANGE[k] || 240;
     if (/shotgun/.test(k)) { for (const q of foesIn(px, py, range)) { if (Math.cos(Math.atan2(q.y - py, q.x - px) - a) > 0.86) stunFoe(q, HUNT.stun); } }
     else { const h = foeOnRay(px, py, dx, dy, range, 14); if (h) stunFoe(h, HUNT.stun); }
-    SFX.push({ k: "rifle", x0: px + dx * 14, y0: py + dy * 14, x1: px + dx * range, y1: py + dy * range, until: now + 90 });
+    SFX.push({ k: "rifle", x0: px + dx * 14, y0: py + dy * 14, x1: px + dx * range, y1: py + dy * range, until: now + 160, life: 160 });
     return true;
   }
   function fire(fromPunch) {   // fromPunch: the PUNCH button (B or F). It fires a pistol that is already out, but never draws one.
