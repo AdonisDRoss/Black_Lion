@@ -23715,6 +23715,7 @@ const RUNNER_API = (function () {
     touchBtn: (k, on) => { if (TOUCH.hasOwnProperty(k)) TOUCH[k] = !!on; },
     setRack: (list) => { RUNNER_RACK.list = Array.isArray(list) ? list.slice() : []; },
     fixRack: () => RUNNER_RACK.list.slice(),
+    equipFuture: (k) => { RUNNER_EQUIP = k; LASER.drawn = false; },
     equipped: () => !!RUNNER_EQUIP || !!(window.LION_GUN && window.LION_GUN.heldKey && window.LION_GUN.heldKey()),
     drawnNow: () => !!LASER.drawn,
     grantGear: (k) => { if (k === "mask") gasOwned = true; else if (k === "bag") sleepOwned = true; else if (k === "phone") phoneOwned = true; else if (k === "laser") { LASER.has = true; LASER.locked = false; } else if (k === "pack") packOn = packOn || "daypack"; },
@@ -46634,7 +46635,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
     };
     G.loadGuns = (list) => { const g0 = G.current; if (g0) { g0.rack = (g0.rack || []).concat(list.filter((k) => !(g0.rack || []).includes(k))); } };
     G.gunName = (k) => { const e = BIZ_MENU.guns.find((q) => q[4] === k); return e ? e[0] : String(k).toUpperCase(); };
-    window.LION_GUN = { iconOf: (k) => { const ic = wIconOf(k); return ic ? "assets/weapons/" + ic + ".png" : null; }, open: (k) => { if (G.pickOpen) G.pickOpen(k); }, loadGuns: (list) => { if (G.loadGuns) G.loadGuns(list); }, spend: () => { const g0 = G.current; if (!g0 || !g0.p || !(g0.p.ammo > 0)) return false; g0.p.ammo -= 1; return true; }, heldKey: () => { const p0 = G.current && G.current.p; return p0 && p0.wpn && !p0.holstered ? p0.wpn : null; }, name: (k) => G.gunName(k), pick: (k) => G.pickGun && G.pickGun(k), upgOf: (w) => ((G.current && G.current.upg) || {})[w] || null, upg: () => (G.current && G.current.upg) || {}, setUpg: (o) => { const g0 = G.current; if (g0) g0.upg = o || {}; } };   // the bridge the Runner's wheel uses (G itself is not in its scope)
+    window.LION_GUN = { iconOf: (k) => { const ic = wIconOf(k); return ic ? "assets/weapons/" + ic + ".png" : null; }, open: (k) => { if (G.pickOpen) G.pickOpen(k); }, loadGuns: (list) => { if (G.loadGuns) G.loadGuns(list); }, spend: () => { const g0 = G.current; if (!g0 || !g0.p || !(g0.p.ammo > 0)) return false; g0.p.ammo -= 1; return true; }, heldKey: () => { const p0 = G.current && G.current.p; return p0 && p0.wpn && !p0.holstered && !/^w\d+_/.test(p0.wpn) ? p0.wpn : null; }, name: (k) => G.gunName(k), pick: (k) => { if (/^w\d+_/.test(k)) { RUNNER_API.equipFuture(k); const pp = G.current && G.current.p; if (pp) pp.wpn = null; return; } G.pickGun && G.pickGun(k); }, upgOf: (w) => ((G.current && G.current.upg) || {})[w] || null, upg: () => (G.current && G.current.upg) || {}, setUpg: (o) => { const g0 = G.current; if (g0) g0.upg = o || {}; } };   // the bridge the Runner's wheel uses (G itself is not in its scope)
     G.pickGun = (k) => { const g0 = G.current; if (!g0 || !g0.p || !(g0.rack || []).includes(k)) return; const A0 = (g0.ammoBy = g0.ammoBy || {}); if (g0.p.wpn && g0.p.wpn !== k) A0[g0.p.wpn] = g0.p.ammo; g0.p.wpn = k; g0.p.ammo = A0[k] || WPN_AMMO[k] || 6; g0.p.holstered = false; };
     ["pub", "tavern"].forEach((k) => { BIZ_MENU[k] = BIZ_MENU.bar; });
     ["pizza", "chicken", "soul", "taqueria", "noodle", "italian"].forEach((k) => { BIZ_MENU[k] = BIZ_MENU.diner; });
