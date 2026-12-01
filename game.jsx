@@ -10505,6 +10505,7 @@ function settleDoor(b) {
 function faceDoor(b, lx0, ly0, lx1, ly1, rnd) {
   // THE LAST CALL: the door is on the bottom wall, centred, as the painted roof shows it (side 2 = bottom)
   if (b.kind === "bandvenue" || b.venue) { b.door = { side: 2, pos: 0.5 }; b.roofKey = "rf_venue"; return b; }
+  if (b.arms) { b.door = { side: 2, pos: 0.5 }; return b; }   // ADVANCED ARMS: the south wall, centred, between the detector's posts
   const d = [b.y - ly0, lx1 - (b.x + b.w), ly1 - (b.y + b.h), b.x - lx0];
   let side = 0;
   for (let s = 1; s < 4; s++) if (d[s] < d[side]) side = s;
@@ -11794,7 +11795,7 @@ for (const k of ["rf_apartment", "rf_gun_store", "rf_cyber_shop", "rf_cl_threadb
 for (const k of ["jk_french_long", "jk_french_short", "jk_biker", "jk_duster", "jk_mannequin", "sh_tee", "sh_mesh", "ht_fedora", "ht_beanie", "ht_visor"]) PD_ART["cl_" + k] = "assets/runner/clothes/" + k + "_icon.png";   // the outfit icons
 for (const k of ["cl_rack_round", "cl_rack_wall", "cl_mirror", "cl_booth", "cl_mannequin", "cl_shoes", "cl_hats"]) PD_ART[k] = "assets/city/" + k + ".png";   // the clothing store props
 for (const k of ["band_drums", "band_guitar_v", "band_bass", "band_keys", "band_sax", "band_singer"]) PD_ART[k] = "assets/city/" + k + ".png";   // the band (grey: tinted in code)
-PD_ART.rf_venue = "assets/city/rf_venue.png"; PD_ART.rf_arms = "assets/city/rf_arms.png";
+PD_ART.rf_venue = "assets/city/rf_venue.png"; for (const q of ["mag", "ap", "comp", "oc", "lens", "cool"]) PD_ART["upg_" + q] = "assets/icons/upg_" + q + ".png"; PD_ART.rf_arms = "assets/city/rf_arms.png";
 PD_ART.vn_drumkit_img = new Image(); PD_ART.vn_drumkit_img.src = "assets/city/venue_drumkit.png";
 PD_ART.cy_bed = "assets/runner/cyber/surgery_bed.png"; PD_ART.cy_tray = "assets/runner/cyber/tray_instruments.png";   // the cyber shop rooms
 for (const k of ["int_apt_long_f0", "int_apt_long_f1", "int_apt_side_f0", "int_apt_side_f1", "int_gun_store", "int_happy_hippy"]) PD_ART[k] = "assets/interiors/" + k + ".png";
@@ -22309,10 +22310,10 @@ const RUNNER_API = (function () {
     if (!walker.on && car && car.mode === 'ground' && car.sprite === FIS_CAR_IDX && RUN_ON && !lobby) return fireTurret();   // LAYER 757: in the FIS car, strike fires the guns
     if (!walker.on && car && car.mode === 'ground' && CAR_FILES[car.sprite] && /^rtbike_/.test(CAR_FILES[car.sprite]) && RUN_ON && !lobby) return fireFromBike();   // LAYER 787: the dirt bike has no turret, but the pistol still fires straight ahead while riding
     if (fromPunch && LASER.has && !LASER.drawn && RUN_ON && walker.on && !lobby) return false;   // the pistol is away: the button punches
-    if (LASER.has && !LASER.drawn && RUN_ON && walker.on && !lobby) { LASER.drawn = true; say('LASER PISTOL IN HAND. RB OR F TO FIRE.', 2.5); return true; }   // LAYER 683: the first press draws it
-    if (PSTUN.t > 0 && walker.on) return true;   // LAYER 679: stunned, he cannot fire
     if (!fromPunch && !RUNNER_EQUIP && walker.on && RUN_ON && !lobby) { const bk = window.LION_GUN && window.LION_GUN.heldKey && window.LION_GUN.heldKey(); if (bk) return fireBallistic(bk); }   // the main-game gun in hand
     if (!fromPunch && RUNNER_EQUIP && SPECIAL[RUNNER_EQUIP] && walker.on && RUN_ON && !lobby) return fireSpecial(RUNNER_EQUIP);   // a future weapon in hand: the fire button (not punch)
+    if (LASER.has && !LASER.drawn && RUN_ON && walker.on && !lobby) { LASER.drawn = true; say('LASER PISTOL IN HAND. RB OR F TO FIRE.', 2.5); return true; }   // LAYER 683: the first press draws it
+    if (PSTUN.t > 0 && walker.on) return true;   // LAYER 679: stunned, he cannot fire
     if (!LASER.has || !RUN_ON || !walker.on || lobby) return houseThugPunch();   // LAYER 748: a fist in the house goes to the thugs
     const now = performance.now();
     if (now - LASER.lastFire < 450 * (1 - 0.12 * cybN('armL', 'armR'))) return true;   // the arm servos
@@ -31463,7 +31464,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
                { id: "broker:gun:pistol", label: "PISTOL \u00b7 $150" }, { id: "broker:gun:shotgun_long", label: "PUMP SHOTGUN \u00b7 $420" },
                { id: "close", label: "PUT IT AWAY" }] };
       if (kind.indexOf("upgrades:") === 0) { const ty = kind.slice(9); return { title: "WEAPON MODS \u00b7 " + ty.toUpperCase(), face: null, text: "Pick a mod. Then the weapon it goes on.",
-        opts: [...UPGRADES[ty].map((q) => ({ id: "upgpick:" + q[2], label: q[0] + " \u00b7 $" + q[1] })), { id: "close", label: "PUT IT AWAY" }] }; }
+        opts: [...UPGRADES[ty].map((q) => ({ id: "upgpick:" + q[2], label: q[0] + " \u00b7 $" + q[1], icon: "upg_" + q[2] })), { id: "close", label: "PUT IT AWAY" }] }; }
       if (kind.indexOf("upgtarget:") === 0) { const uid = kind.slice(10); const ty = Object.keys(UPGRADES).find((t) => UPGRADES[t].some((q) => q[2] === uid));
         const owned = Object.keys(UPG_TYPE).filter((w) => UPG_TYPE[w] === ty && G.ownsWeapon && G.ownsWeapon(w));
         return { title: "APPLY \u00b7 " + upgName(ty, uid), face: null, text: owned.length ? "Which weapon?" : "You don't own a weapon this mod fits.",
@@ -31639,6 +31640,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
       else if (id === "upg:open") { const sb = g.shop && g.shop.b; G.pickOpen("upgrades:" + (sb && sb.arms ? "energy" : "ballistic")); }
       else if (id.startsWith("upgpick:")) { G.pickOpen("upgtarget:" + id.slice(8)); }
       else if (id.startsWith("upgapply:")) { G.applyUpgrade(id.slice(9)); }
+      else if (id === "biz:upg:open") { const sb = g.shop && g.shop.b; G.pickOpen("upgrades:" + (sb && sb.arms ? "energy" : "ballistic")); return; }
       else if (id.startsWith("biz:")) { G.bizPick(id); G.pickOpen("bizshop"); return; }
       else if (id.startsWith("mp:take:")) { G.motorPick(id); return; }
       else if (id === "art:more") { const w = g.artTalk; if (w) g.artSaid = cpick(ART_LINES[w.role] || ["..."]); G.pickOpen("artstaff"); return; }
@@ -46840,7 +46842,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
           text: g.bizSaid || (L.length ? "\u201cLet's see what you got.\u201d He has $" + Math.round(e.till).toLocaleString() + " in the till." : "\u201cYou got nothing I want.\u201d"),
           opts: L.map((q) => ({ id: q.id, label: q.nm.toUpperCase() + " \u00b7 $" + q.val, icon: ITEM_ICON[q.nm] ? "assets/items/it_" + ITEM_ICON[q.nm] + ".png" : null })).concat([{ id: "biz:back:0", label: "BACK" }, { id: "close", label: "THAT'S ALL" }]) }; }
       const opts = (M || []).map((it, n) => it[2] === "gun" ? gunOpt(it, n) : ({ id: "biz:buy:" + n, label: it[0] + (it[1] ? " \u00b7 $" + price513(it[1]) : ""), icon: ITEM_ICON[it[0]] ? "assets/items/it_" + ITEM_ICON[it[0]] + ".png" : null })).filter(Boolean);
-      if (b.arms || (M || []).some((it) => it[2] === "gun")) opts.push({ id: "upg:open", label: "UPGRADES \u00b7 WEAPON MODS \u203a" });   // weapon mods, on this shop's guns
+      if (b.arms || (M || []).some((it) => it[2] === "gun")) opts.push({ id: "biz:upg:open", label: "UPGRADES \u00b7 WEAPON MODS \u203a", icon: "upg_mag" });   // weapon mods, on this shop's guns
       if (isDrugCashier(b) && Object.values(g.p.drugs || {}).some((n) => n > 0)) opts.unshift({ id: "biz:drugs:0", label: "\u201cYOU HOLDING?\u201d \u00b7 SELL HIM WHAT YOU'RE CARRYING" });   // layer 507
       if (b.biz === "guns") g.bizSaid = g.bizSaid || gunGreeting();
       if (b.biz === "pawn" && g.prisonMode) { const sk = pawnForger536(b); opts.push({ id: "biz:fakeid:0", label: "\u201cYOU DO PAPERS?\u201d \u00b7 A FAKE ID \u00b7 $" + sk.price }); }     // layer 536
