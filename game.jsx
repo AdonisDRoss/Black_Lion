@@ -17941,6 +17941,7 @@ const RUNNER_API = (function () {
   let mateMirror = false;   // true while the PARTNER is being drawn: he throws the punch you throw, with the other hand
   function punchArm() {   // the arm that is punching right now and how far out it is (0..1..0), or null
     const sl = PUNCHFX.swingUntil - performance.now();
+    if (sl <= 0 && walker.on && !mateDrawing && !held && (RUNNER_EQUIP || (window.LION_GUN && window.LION_GUN.heldKey && window.LION_GUN.heldKey()))) return { side: 'R', e: HOLD_ARM_EXT };   // a weapon in hand: the arm holds out
     if (sl <= 0 || held || (mateDrawing && !mateMirror) || !walker.on) return null;
     const pr = 1 - sl / 300, e = pr < 0.3 ? pr / 0.3 : 1 - (pr - 0.3) / 0.7;   // snaps out fast, comes back slower
     return { side: (mateMirror ? -PUNCHFX.hand : PUNCHFX.hand) > 0 ? 'R' : 'L', e: Math.max(0, Math.min(1, e)) };
@@ -18803,11 +18804,13 @@ const RUNNER_API = (function () {
     w9_pepper_fog_canister:  { fwd: 12, side: 5, len: 24, gx: 0.5, gy: 0.5 },
     w10_foam_gun:       { fwd: 14, side: 5, len: 30, gx: 0.2, gy: 0.5 },
   };
+  // HOLD: while a weapon is in hand the weapon arm stays out in front (0 = hanging, 1 = fully out), and the grip reaches with it.
+  const HOLD_ARM_EXT = 0.5, HOLD_REACH = 10;
   // the tip of the weapon in hand: shots start here
   function heldTip(x, y) {
     const key = RUNNER_EQUIP || (window.LION_GUN && window.LION_GUN.heldKey && window.LION_GUN.heldKey()) || "";
-    const G1 = HELD_GRIP[key] || HELD_GRIP.default, a = walker.heading || 0;
-    const hx = x + Math.cos(a) * G1.fwd - Math.sin(a) * G1.side, hy = y + Math.sin(a) * G1.fwd + Math.cos(a) * G1.side;
+    const G1 = HELD_GRIP[key] || HELD_GRIP.default, a = walker.heading || 0, fw = G1.fwd + HOLD_REACH;
+    const hx = x + Math.cos(a) * fw - Math.sin(a) * G1.side, hy = y + Math.sin(a) * fw + Math.cos(a) * G1.side;
     const reach = G1.len * (1 - G1.gx);
     return { x: hx + Math.cos(a) * reach, y: hy + Math.sin(a) * reach };
   }
@@ -18829,7 +18832,7 @@ const RUNNER_API = (function () {
     const G1 = HELD_GRIP[key] || HELD_GRIP.default;
     const a = walker.heading || 0, L = G1.len, Wd = L * im.naturalHeight / im.naturalWidth;
     const now0 = performance.now(), lunge = (key === "w4_arc_gauntlet" && GAUNT.until > now0) ? Math.sin(((GAUNT.until - now0) / 220) * Math.PI) * 10 : 0;   // the punch: it drives forward and back
-    const hx = x + Math.cos(a) * (G1.fwd + lunge) - Math.sin(a) * G1.side, hy = y + Math.sin(a) * (G1.fwd + lunge) + Math.cos(a) * G1.side;
+    const fw = G1.fwd + lunge + HOLD_REACH, hx = x + Math.cos(a) * fw - Math.sin(a) * G1.side, hy = y + Math.sin(a) * fw + Math.cos(a) * G1.side;
     ctx.save(); ctx.translate(hx, hy); ctx.rotate(a); ctx.drawImage(im, -G1.gx * L, -G1.gy * Wd, L, Wd); ctx.restore();
   }
   /* DEBUG PANEL: shows the build, the weapon in hand, whether its sprite loaded, and which fire path the last shot took. */
