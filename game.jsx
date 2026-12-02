@@ -18805,12 +18805,12 @@ const RUNNER_API = (function () {
     w10_foam_gun:       { fwd: 14, side: 5, len: 30, gx: 0.2, gy: 0.5 },
   };
   // HOLD: while a weapon is in hand the weapon arm stays out in front (0 = hanging, 1 = fully out), and the grip reaches with it.
-  const HOLD_ARM_EXT = 0.5, HOLD_REACH = 10;
+  const HOLD_ARM_EXT = 0.5, HOLD_REACH = 10, HOLD_SIDE = 6;   // HOLD_SIDE: slides every held weapon across onto the extended arm (positive = toward the right hand)
   // the tip of the weapon in hand: shots start here
   function heldTip(x, y) {
     const key = RUNNER_EQUIP || (window.LION_GUN && window.LION_GUN.heldKey && window.LION_GUN.heldKey()) || "";
     const G1 = HELD_GRIP[key] || HELD_GRIP.default, a = walker.heading || 0, fw = G1.fwd + HOLD_REACH;
-    const hx = x + Math.cos(a) * fw - Math.sin(a) * G1.side, hy = y + Math.sin(a) * fw + Math.cos(a) * G1.side;
+    const sd = G1.side + HOLD_SIDE, hx = x + Math.cos(a) * fw - Math.sin(a) * sd, hy = y + Math.sin(a) * fw + Math.cos(a) * sd;
     const reach = G1.len * (1 - G1.gx);
     return { x: hx + Math.cos(a) * reach, y: hy + Math.sin(a) * reach };
   }
@@ -18832,7 +18832,7 @@ const RUNNER_API = (function () {
     const G1 = HELD_GRIP[key] || HELD_GRIP.default;
     const a = walker.heading || 0, L = G1.len, Wd = L * im.naturalHeight / im.naturalWidth;
     const now0 = performance.now(), lunge = (key === "w4_arc_gauntlet" && GAUNT.until > now0) ? Math.sin(((GAUNT.until - now0) / 220) * Math.PI) * 10 : 0;   // the punch: it drives forward and back
-    const fw = G1.fwd + lunge + HOLD_REACH, hx = x + Math.cos(a) * fw - Math.sin(a) * G1.side, hy = y + Math.sin(a) * fw + Math.cos(a) * G1.side;
+    const fw = G1.fwd + lunge + HOLD_REACH, sd = G1.side + HOLD_SIDE, hx = x + Math.cos(a) * fw - Math.sin(a) * sd, hy = y + Math.sin(a) * fw + Math.cos(a) * sd;
     ctx.save(); ctx.translate(hx, hy); ctx.rotate(a); ctx.drawImage(im, -G1.gx * L, -G1.gy * Wd, L, Wd); ctx.restore();
   }
   /* DEBUG PANEL: shows the build, the weapon in hand, whether its sprite loaded, and which fire path the last shot took. */
