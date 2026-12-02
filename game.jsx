@@ -18805,7 +18805,7 @@ const RUNNER_API = (function () {
     w10_foam_gun:       { fwd: 14, side: 5, len: 30, gx: 0.2, gy: 0.5 },
   };
   // HOLD: while a weapon is in hand the weapon arm stays out in front (0 = hanging, 1 = fully out), and the grip reaches with it.
-  const HOLD_ARM_EXT = 0.5, HOLD_REACH = 4, HOLD_SIDE = 10;   // HOLD_SIDE: slides every held weapon across onto the extended arm (positive = toward the right hand)
+  const HOLD_ARM_EXT = 0.5, HOLD_REACH = 0, HOLD_SIDE = 10;   // HOLD_SIDE: slides every held weapon across onto the extended arm (positive = toward the right hand)
   // the tip of the weapon in hand: shots start here
   function heldTip(x, y) {
     const key = RUNNER_EQUIP || (window.LION_GUN && window.LION_GUN.heldKey && window.LION_GUN.heldKey()) || "";
@@ -31619,7 +31619,8 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
       if (id.startsWith("tc:")) { RUNNER_API.teamOrder(id.slice(3)); return; }   // LAYER 726: the TEAM CAR places
       if (id.startsWith("ev:")) { RUNNER_API.buyBack(id.slice(3)); return; }   // LAYER 728: buy a thing back from the evidence room
       if (id.startsWith("laser:")) { RUNNER_API.laserPick(id.slice(6)); return; }   // LAYER 670
-      if (id.startsWith("gear:")) { RUNNER_API.gearPick(id.slice(5)); return; }   // LAYER 677: the pack and the gas mask
+      if (id.startsWith("gear:")) { RUNNER_API.gearPick(id.slice(5)); return; }
+      if (id.startsWith("gun:")) { RUNNER_API.gearPick(id); return; }   // a ballistic gun: into the hand, and the future weapon goes away   // LAYER 677: the pack and the gas mask
       if (id.startsWith("cat:")) { G.weaponCat(id.slice(4)); return; }   // LAYER 678: a wheel category opens its own ring
       if (id.startsWith("wpn:")) {
         const k = id.slice(4);
