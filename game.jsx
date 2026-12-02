@@ -4332,6 +4332,7 @@ function huntFaceUrl(seed, cb) { const cell = huntFaceCell(seed); if (!cell) ret
 /* PORTRAITS: the same files the opening menu uses. The host is VERNON PIKE; each hunter's is assets/runner/opening_scene/hunter_<key>.png. */
 const HUNT_HOST_PIC = "assets/runner/portraits/host_portrait.png";
 function huntPortraitSrc(h) { return h.id === "apex" ? "assets/hunters/apex_portrait.png" : "assets/runner/opening_scene/hunter_" + h.id + ".png"; }
+const CAR_NOSE_SOUTH = Math.PI / 2;   // the car pictures face east; this turns the nose to the south door (use -Math.PI / 2 if it faces west)
 const HUNT_PIECE = {};
 function huntPiece(id, part) { const k = id + "_" + part; if (!HUNT_PIECE[k]) { const im = new Image(); im.src = "assets/runner/hunters/" + k + ".png"; HUNT_PIECE[k] = im; } return HUNT_PIECE[k]; }
 // the hunter walking: legs swing, arms hang, torso in the middle. Apex is one whole picture.
@@ -4444,7 +4445,7 @@ function huntEntranceGarage() {
       let cx = H_SPOT.x, cy = H_SPOT.y;
       if (t >= 2.0) { const k = Math.min(1, (t - 2.0) / 1.6); cy = H_SPOT.y + (SOUTH.y - H_SPOT.y) * k; }
       const vi = huntImg("veh_" + hunter.id);
-      if (vi.complete && vi.naturalWidth) { const vh = H * 0.16, vw = vh * vi.naturalWidth / vi.naturalHeight; c.drawImage(vi, cx - vw / 2, cy - vh / 2, vw, vh); }
+      if (vi.complete && vi.naturalWidth) { const vh = H * 0.16, vw = vh * vi.naturalWidth / vi.naturalHeight; c.save(); c.translate(cx, cy); c.rotate(CAR_NOSE_SOUTH); c.drawImage(vi, -vw / 2, -vh / 2, vw, vh); c.restore(); }
       c.font = "bold 13px monospace"; c.fillStyle = "#e8c46a"; c.fillText(hunter.vehicle, W / 2, H * 0.92);
       if (t >= 3.8) { HUNT_ENT.phase = "exit"; huntEntranceReturn(); return; }
       HUNT_ENT.raf = requestAnimationFrame(frame);
@@ -18794,7 +18795,7 @@ const RUNNER_API = (function () {
     default:            { fwd: 14, side: 5, len: 30, gx: 0.2, gy: 0.5 },
     w1_laser_pistol:    { fwd: 14, side: 5, len: 26, gx: 0.2, gy: 0.5 },
     w2_laser_rifle:     { fwd: 16, side: 4, len: 38, gx: 0.15, gy: 0.5 },
-    w4_arc_gauntlet:    { fwd: 10, side: 4, len: 26, gx: 0.3, gy: 0.5 },
+    w4_arc_gauntlet:    { fwd: 8, side: 0, len: 18, gx: 0.5, gy: 0.5 },
     w5_thermal_lance:   { fwd: 16, side: 4, len: 34, gx: 0.2, gy: 0.5 },
     w6_sound_gun:       { fwd: 14, side: 5, len: 30, gx: 0.2, gy: 0.5 },
     w7_stun_baton:      { fwd: 12, side: 3, len: 30, gx: 0.15, gy: 0.5 },
@@ -18823,8 +18824,9 @@ const RUNNER_API = (function () {
     ctx.save(); ctx.translate(hx, hy); ctx.rotate(a); ctx.drawImage(im, -G1.gx * L, -G1.gy * Wd, L, Wd); ctx.restore();
   }
   /* DEBUG PANEL: shows the build, the weapon in hand, whether its sprite loaded, and which fire path the last shot took. */
-  const DBG = { el: null, last: "none", pick: "none" };
+  const DBG = { el: null, last: "none", pick: "none", on: true };
   function dbgShow() {
+    if (!DBG.on) { if (DBG.el) DBG.el.style.display = "none"; return; }
     if (!DBG.el) { DBG.el = document.createElement("div"); DBG.el.style.cssText = "position:fixed;left:6px;bottom:6px;z-index:9999;background:rgba(0,0,0,0.75);color:#6ef0ff;font:11px monospace;padding:4px 6px;pointer-events:none;white-space:pre;line-height:1.35"; document.body.appendChild(DBG.el); }
     const hk = window.LION_GUN && window.LION_GUN.heldKey ? window.LION_GUN.heldKey() : "n/a";
     const src = heldSrcFor(); const im = src ? HELD_SRC[src] : null;
@@ -23734,6 +23736,7 @@ const RUNNER_API = (function () {
     setRack: (list) => { RUNNER_RACK.list = Array.isArray(list) ? list.slice() : []; },
     fixRack: () => RUNNER_RACK.list.slice(),
     equipFuture: (k) => { RUNNER_EQUIP = k; LASER.drawn = false; },
+    toggleDbg: () => { DBG.on = !DBG.on; if (DBG.el) DBG.el.style.display = DBG.on ? "block" : "none"; return DBG.on; },
     equipped: () => !!RUNNER_EQUIP || !!(window.LION_GUN && window.LION_GUN.heldKey && window.LION_GUN.heldKey()),
     drawnNow: () => !!LASER.drawn,
     grantGear: (k) => { if (k === "mask") gasOwned = true; else if (k === "bag") sleepOwned = true; else if (k === "phone") phoneOwned = true; else if (k === "laser") { LASER.has = true; LASER.locked = false; } else if (k === "pack") packOn = packOn || "daypack"; },
@@ -24120,7 +24123,7 @@ function PauseTabBody({ tab, padSel, acts, card }) {
       </div>
     );
   }
-  const opts = [['recon', 'RECON', 'the scan log'], ['save', 'SAVE GAME', 'write the game to this slot'], ['load', 'LOAD GAME', 'put back the last save'], ['quit', 'QUIT GAME', 'back to the title'], ['cash', 'CHEAT · ADD $5,000', 'for testing: tap as often as you like'], ['clothes', 'CHEAT · ALL CLOTHES', 'every jacket, shirt and hat: Y wheel > CLOTHES'], ['travel', 'CHEAT · TRAVEL TO WAYPOINT', 'jump to the marked objective, on foot'], ['specials', 'CHEAT · ALL FUTURE WEAPONS', 'every w2 to w9 weapon: Y wheel > WEAPONS'], ['ballistic', 'CHEAT · ALL BALLISTIC GUNS', 'every gun in the game: Y wheel > WEAPONS'], ['entrance', 'CHEAT · HUNTER ENTRANCE', 'plays the host, the hall and the car']];
+  const opts = [['recon', 'RECON', 'the scan log'], ['save', 'SAVE GAME', 'write the game to this slot'], ['load', 'LOAD GAME', 'put back the last save'], ['quit', 'QUIT GAME', 'back to the title'], ['cash', 'CHEAT · ADD $5,000', 'for testing: tap as often as you like'], ['clothes', 'CHEAT · ALL CLOTHES', 'every jacket, shirt and hat: Y wheel > CLOTHES'], ['travel', 'CHEAT · TRAVEL TO WAYPOINT', 'jump to the marked objective, on foot'], ['specials', 'CHEAT · ALL FUTURE WEAPONS', 'every w2 to w9 weapon: Y wheel > WEAPONS'], ['ballistic', 'CHEAT · ALL BALLISTIC GUNS', 'every gun in the game: Y wheel > WEAPONS'], ['entrance', 'CHEAT · HUNTER ENTRANCE', 'plays the host, the hall and the car'], ['dbg', 'DEBUG PANEL ON / OFF', 'tap to show or hide the debug text']];
   return (
     <div style={{ ...frame, flexDirection: 'column', width: 'min(60vw, 520px)' }} onClick={(e) => e.stopPropagation()}>
       <div style={head}>SYSTEM</div>
@@ -72856,6 +72859,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
               else if (id === "save") { G.saveFn && G.saveFn(); setMapOpen(false); }   // LAYER 717: the flash says it, and the pause menu closes back to the game
               else if (id === "load") { G.loadFn && G.loadFn(); }
               else if (id === "clothes") { RUNNER_API.giveClothes(); }
+              else if (id === "dbg") { RUNNER_API.toggleDbg(); }
               else if (id === "entrance") { huntEntranceShow(HUNTER_ROSTER[0], "player", "THE HOOD"); }
               else if (id === "ballistic") { const g0 = G.current; if (g0) { g0.rack = g0.rack || []; Object.keys(WPN_AMMO).forEach((k) => { if (!g0.rack.includes(k)) g0.rack.push(k); }); g0.pickupFlash = { nm: "CHEAT · ALL BALLISTIC GUNS IN THE RACK", t: 2 }; } }
               else if (id === "specials") { const g0 = G.current; if (g0) { g0.rack = g0.rack || []; ["w2_laser_rifle", "w4_arc_gauntlet", "w5_thermal_lance", "w6_sound_gun", "w7_stun_baton", "w8_electro_net_launcher", "w9_pepper_fog_canister", "w10_foam_gun"].forEach((k) => { if (!g0.rack.includes(k)) g0.rack.push(k); }); g0.pickupFlash = { nm: "CHEAT · FUTURE WEAPONS IN THE RACK", t: 2 }; } }
