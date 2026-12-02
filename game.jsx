@@ -17941,7 +17941,7 @@ const RUNNER_API = (function () {
   let mateMirror = false;   // true while the PARTNER is being drawn: he throws the punch you throw, with the other hand
   function punchArm() {   // the arm that is punching right now and how far out it is (0..1..0), or null
     const sl = PUNCHFX.swingUntil - performance.now();
-    if (sl <= 0 && walker.on && !mateDrawing && !held && (RUNNER_EQUIP || (window.LION_GUN && window.LION_GUN.heldKey && window.LION_GUN.heldKey()))) return { side: 'R', e: HOLD_ARM_EXT };   // a weapon in hand: the arm holds out
+    if (sl <= 0 && walker.on && !mateDrawing && !held && (RUNNER_EQUIP || (window.LION_GUN && window.LION_GUN.heldKey && window.LION_GUN.heldKey()))) return { side: 'L', e: HOLD_ARM_EXT };   // a weapon in hand: the arm holds out (left arm, as drawn)
     if (sl <= 0 || held || (mateDrawing && !mateMirror) || !walker.on) return null;
     const pr = 1 - sl / 300, e = pr < 0.3 ? pr / 0.3 : 1 - (pr - 0.3) / 0.7;   // snaps out fast, comes back slower
     return { side: (mateMirror ? -PUNCHFX.hand : PUNCHFX.hand) > 0 ? 'R' : 'L', e: Math.max(0, Math.min(1, e)) };
@@ -18805,7 +18805,7 @@ const RUNNER_API = (function () {
     w10_foam_gun:       { fwd: 14, side: 5, len: 30, gx: 0.2, gy: 0.5 },
   };
   // HOLD: while a weapon is in hand the weapon arm stays out in front (0 = hanging, 1 = fully out), and the grip reaches with it.
-  const HOLD_ARM_EXT = 0.5, HOLD_REACH = 10, HOLD_SIDE = 6;   // HOLD_SIDE: slides every held weapon across onto the extended arm (positive = toward the right hand)
+  const HOLD_ARM_EXT = 0.5, HOLD_REACH = 10, HOLD_SIDE = -6;   // HOLD_SIDE: slides every held weapon across onto the extended arm (positive = toward the right hand)
   // the tip of the weapon in hand: shots start here
   function heldTip(x, y) {
     const key = RUNNER_EQUIP || (window.LION_GUN && window.LION_GUN.heldKey && window.LION_GUN.heldKey()) || "";
