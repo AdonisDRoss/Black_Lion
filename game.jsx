@@ -18789,6 +18789,19 @@ const RUNNER_API = (function () {
      The sprites are read from assets/runner/weapons/topdown/. They are drawn pointing right (east) at zero heading. */
   const HELD_IMG = {};
   function heldImg(id) { if (!HELD_IMG[id]) { const im = new Image(); im.src = "assets/runner/weapons/topdown/" + id + ".png"; HELD_IMG[id] = im; } return HELD_IMG[id]; }
+  // THE GRIPS. Defaults first; each weapon can be changed by its key (w2_laser_rifle, w5_thermal_lance, pistol_auto, ...)
+  const HELD_GRIP = {
+    default:            { fwd: 14, side: 5, len: 30, gx: 0.2, gy: 0.5 },
+    w1_laser_pistol:    { fwd: 14, side: 5, len: 26, gx: 0.2, gy: 0.5 },
+    w2_laser_rifle:     { fwd: 16, side: 4, len: 38, gx: 0.15, gy: 0.5 },
+    w4_arc_gauntlet:    { fwd: 10, side: 4, len: 26, gx: 0.3, gy: 0.5 },
+    w5_thermal_lance:   { fwd: 16, side: 4, len: 34, gx: 0.2, gy: 0.5 },
+    w6_sound_gun:       { fwd: 14, side: 5, len: 30, gx: 0.2, gy: 0.5 },
+    w7_stun_baton:      { fwd: 12, side: 3, len: 30, gx: 0.15, gy: 0.5 },
+    w8_electro_net_launcher: { fwd: 16, side: 6, len: 34, gx: 0.2, gy: 0.5 },
+    w9_pepper_fog_canister:  { fwd: 12, side: 5, len: 24, gx: 0.5, gy: 0.5 },
+    w10_foam_gun:       { fwd: 14, side: 5, len: 30, gx: 0.2, gy: 0.5 },
+  };
   const WPN_HW_ALIAS = { beretta: "pistol_auto", smg_hk: "mac10", sixgun: "revolver", sawn: "shotgun_short", pump: "shotgun_long", brass: "knuckles", pistol: "pistol_auto", shotgun: "shotgun_long", smg: "smg_uzi", rifle: "rifle_auto", uzi: "smg_uzi", ak: "rifle_auto", tommy: "smg_uzi" };
   const HELD_SRC = {};
   function heldSrcFor() {   // the future weapon's sprite, or the main-game gun's own top-down sprite (assets/weapons/hw_<key>.png)
@@ -18801,9 +18814,13 @@ const RUNNER_API = (function () {
     const src = heldSrcFor(); if (!src) return;
     if (!HELD_SRC[src]) { const i0 = new Image(); i0.src = src; HELD_SRC[src] = i0; }
     const im = HELD_SRC[src]; if (!im.complete || !im.naturalWidth) return;
-    const a = walker.heading || 0, L = 30, Wd = L * im.naturalHeight / im.naturalWidth;
-    const cx = x + Math.cos(a) * 14, cy = y + Math.sin(a) * 14;
-    ctx.save(); ctx.translate(cx, cy); ctx.rotate(a); ctx.drawImage(im, -4, -Wd / 2, L, Wd); ctx.restore();
+    // each weapon sits in the hand by its own grip: fwd = forward from the body, side = across it (+ is the right hand),
+    // len = how long it is drawn, gx/gy = where the grip is on the picture (0..1). Tune these per weapon.
+    const key = RUNNER_EQUIP || (window.LION_GUN && window.LION_GUN.heldKey && window.LION_GUN.heldKey()) || "";
+    const G1 = HELD_GRIP[key] || HELD_GRIP.default;
+    const a = walker.heading || 0, L = G1.len, Wd = L * im.naturalHeight / im.naturalWidth;
+    const hx = x + Math.cos(a) * G1.fwd - Math.sin(a) * G1.side, hy = y + Math.sin(a) * G1.fwd + Math.cos(a) * G1.side;
+    ctx.save(); ctx.translate(hx, hy); ctx.rotate(a); ctx.drawImage(im, -G1.gx * L, -G1.gy * Wd, L, Wd); ctx.restore();
   }
   /* DEBUG PANEL: shows the build, the weapon in hand, whether its sprite loaded, and which fire path the last shot took. */
   const DBG = { el: null, last: "none", pick: "none" };
