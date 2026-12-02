@@ -18803,6 +18803,14 @@ const RUNNER_API = (function () {
     w9_pepper_fog_canister:  { fwd: 12, side: 5, len: 24, gx: 0.5, gy: 0.5 },
     w10_foam_gun:       { fwd: 14, side: 5, len: 30, gx: 0.2, gy: 0.5 },
   };
+  // the tip of the weapon in hand: shots start here
+  function heldTip(x, y) {
+    const key = RUNNER_EQUIP || (window.LION_GUN && window.LION_GUN.heldKey && window.LION_GUN.heldKey()) || "";
+    const G1 = HELD_GRIP[key] || HELD_GRIP.default, a = walker.heading || 0;
+    const hx = x + Math.cos(a) * G1.fwd - Math.sin(a) * G1.side, hy = y + Math.sin(a) * G1.fwd + Math.cos(a) * G1.side;
+    const reach = G1.len * (1 - G1.gx);
+    return { x: hx + Math.cos(a) * reach, y: hy + Math.sin(a) * reach };
+  }
   const WPN_HW_ALIAS = { beretta: "pistol_auto", smg_hk: "mac10", sixgun: "revolver", sawn: "shotgun_short", pump: "shotgun_long", brass: "knuckles", pistol: "pistol_auto", shotgun: "shotgun_long", smg: "smg_uzi", rifle: "rifle_auto", uzi: "smg_uzi", ak: "rifle_auto", tommy: "smg_uzi" };
   const HELD_SRC = {};
   function heldSrcFor() {   // the future weapon's sprite, or the main-game gun's own top-down sprite (assets/weapons/hw_<key>.png)
@@ -18820,7 +18828,8 @@ const RUNNER_API = (function () {
     const key = RUNNER_EQUIP || (window.LION_GUN && window.LION_GUN.heldKey && window.LION_GUN.heldKey()) || "";
     const G1 = HELD_GRIP[key] || HELD_GRIP.default;
     const a = walker.heading || 0, L = G1.len, Wd = L * im.naturalHeight / im.naturalWidth;
-    const hx = x + Math.cos(a) * G1.fwd - Math.sin(a) * G1.side, hy = y + Math.sin(a) * G1.fwd + Math.cos(a) * G1.side;
+    const now0 = performance.now(), lunge = (key === "w4_arc_gauntlet" && GAUNT.until > now0) ? Math.sin(((GAUNT.until - now0) / 220) * Math.PI) * 10 : 0;   // the punch: it drives forward and back
+    const hx = x + Math.cos(a) * (G1.fwd + lunge) - Math.sin(a) * G1.side, hy = y + Math.sin(a) * (G1.fwd + lunge) + Math.cos(a) * G1.side;
     ctx.save(); ctx.translate(hx, hy); ctx.rotate(a); ctx.drawImage(im, -G1.gx * L, -G1.gy * Wd, L, Wd); ctx.restore();
   }
   /* DEBUG PANEL: shows the build, the weapon in hand, whether its sprite loaded, and which fire path the last shot took. */
@@ -22234,6 +22243,7 @@ const RUNNER_API = (function () {
   function modMul(w) { const m = window.LION_GUN && window.LION_GUN.upgOf(w);
     return { dmg: m === "oc" ? 1.3 : 1, stun: m === "oc" ? 1.3 : 1, range: m === "lens" ? 1.25 : 1, heat: m === "oc" ? 1.5 : 1, decay: m === "cool" ? 2 : 1, cool: m === "cool" ? 0.8 : 1 }; }
   const SFX = [], HEAT = { v: 0, locked: 0, last: 0, t: 0 };
+  const GAUNT = { until: 0 }, NET_TRAPS = [];   // the gauntlet's punch; nets that have landed (shock for 10 seconds)
   function foesIn(x, y, r) { return [...hunters, ...(houseThugs || [])].filter((q) => q && !q.dead && Math.hypot(q.x - x, q.y - y) < r); }
   function foeOnRay(x, y, dx, dy, range, slack) {   // the nearest foe within a thin line from (x,y) along (dx,dy)
     let best = null, bt = range;
@@ -22252,11 +22262,12 @@ const RUNNER_API = (function () {
       HEAT.last = now; HEAT.v += 6 * mm.heat; if (HEAT.v >= 100) { HEAT.v = 100; HEAT.locked = now + 3000; say("RIFLE OVERHEATED. COOLING.", 2); }
       const hit = foeOnRay(px, py, dx, dy, LASER_RANGE * 1.4 * mm.range, 14);
       if (hit) stunFoe(hit, HUNT.stun * mm.stun);
-      SFX.push({ k: "rifle", x0: px, y0: py, x1: px + dx * LASER_RANGE * 1.4 * mm.range, y1: py + dy * LASER_RANGE * 1.4 * mm.range, until: now + 160, life: 160 });
+      SFX.push({ k: "rifle", x0: heldTip(px, py).x, y0: heldTip(px, py).y, x1: px + dx * LASER_RANGE * 1.4 * mm.range, y1: py + dy * LASER_RANGE * 1.4 * mm.range, until: now + 160, life: 160 });
       return true;
     }
     if (W.kind === "arc" || W.kind === "lance" || W.kind === "baton") {
       const cone = foesIn(px, py, W.range).filter((q) => Math.cos(Math.atan2(q.y - py, q.x - px) - a) > 0.35);
+      if (W.kind === "arc") GAUNT.until = now + 220;
       SFX.push({ k: W.kind, x: px + dx * 34, y: py + dy * 34, a, until: now + 260 });
       for (const q of cone) {
         if (W.kind === "arc") { q.hp = (q.hp == null ? 100 : q.hp) - 18; if (Math.random() < 0.15) stunFoe(q, 5); }
@@ -22266,9 +22277,10 @@ const RUNNER_API = (function () {
       return true;
     }
     if (W.kind === "net") {
-      const hit = foeOnRay(px, py, dx, dy, W.range * mm.range, 30);
-      SFX.push({ k: "net", x0: px, y0: py, x1: hit ? hit.x : px + dx * W.range, y1: hit ? hit.y : py + dy * W.range, until: now + 500 });
-      if (hit) { stunFoe(hit, 30 * mm.stun); hit.netT = 30; }   // 100%: the net holds him for 30 seconds
+      const range = W.range * mm.range, hit = foeOnRay(px, py, dx, dy, range, 30);
+      const lx = hit ? hit.x : px + dx * range, ly = hit ? hit.y : py + dy * range, tp = heldTip(px, py);
+      SFX.push({ k: "net", x0: tp.x, y0: tp.y, x1: lx, y1: ly, until: now + 280, life: 280 });   // the net flies out
+      NET_TRAPS.push({ x: lx, y: ly, r: 60, nextTick: now + 280, until: now + 280 + 10000 });   // it lands: 10 seconds of shock
       return true;
     }
     if (W.kind === "fog" || W.kind === "foam") {
@@ -22288,6 +22300,11 @@ const RUNNER_API = (function () {
   function fxImg(name) { if (!FX_IMG[name]) { const im = new Image(); im.src = "assets/runner/fx/" + name + ".png"; FX_IMG[name] = im; } return FX_IMG[name]; }
   function drawSFX() {   // the future weapons' effects, drawn in code over the world
     const now = performance.now();
+    for (let i = NET_TRAPS.length - 1; i >= 0; i--) {
+      const tr = NET_TRAPS[i]; if (tr.until < now) { NET_TRAPS.splice(i, 1); continue; }
+      if (now >= tr.nextTick) { tr.nextTick = now + 1000; for (const q of foesIn(tr.x, tr.y, tr.r)) { q.hp = (q.hp == null ? 100 : q.hp) - 2; stunFoe(q, 1.2); } }
+      const nim = fxImg("fx_net"); if (nim.complete && nim.naturalWidth) { const w = tr.r * 2.2, h = w * nim.naturalHeight / nim.naturalWidth; ctx.save(); ctx.globalAlpha = 0.9; ctx.drawImage(nim, tr.x - w / 2, tr.y - h / 2, w, h); ctx.restore(); }
+    }
     for (let i = SFX.length - 1; i >= 0; i--) {
       const f = SFX[i]; if (f.until < now) { SFX.splice(i, 1); continue; }
       const LIFE = f.life || 900, t = Math.min(1, Math.max(0, 1 - (f.until - now) / LIFE)), al = 1 - t;
@@ -22337,7 +22354,7 @@ const RUNNER_API = (function () {
     const a = walker.heading || 0, dx = Math.cos(a), dy = Math.sin(a), px = walker.x, py = walker.y, range = BAL_RANGE[k] || 240;
     if (/shotgun/.test(k)) { for (const q of foesIn(px, py, range)) { if (Math.cos(Math.atan2(q.y - py, q.x - px) - a) > 0.86) stunFoe(q, HUNT.stun); } }
     else { const h = foeOnRay(px, py, dx, dy, range, 14); if (h) stunFoe(h, HUNT.stun); }
-    SFX.push({ k: "rifle", x0: px + dx * 14, y0: py + dy * 14, x1: px + dx * range, y1: py + dy * range, until: now + 160, life: 160 });
+    SFX.push({ k: "rifle", x0: heldTip(px, py).x, y0: heldTip(px, py).y, x1: px + dx * range, y1: py + dy * range, until: now + 160, life: 160 });
     return true;
   }
   function fire(fromPunch) {   // fromPunch: the PUNCH button (B or F). It fires a pistol that is already out, but never draws one.
