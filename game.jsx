@@ -18805,8 +18805,8 @@ const RUNNER_API = (function () {
     w10_foam_gun:       { fwd: 14, side: 5, len: 30, gx: 0.2, gy: 0.5 },
   };
   // HOLD: while a weapon is in hand the weapon arm stays out in front (0 = hanging, 1 = fully out), and the grip reaches with it.
-  const HOLD_ARM_EXT = 0.5, HOLD_REACH = -4, HOLD_SIDE = -10;
-  const HOLD_ARM_SIDE = 'L';   // which arm holds out while you carry a weapon: 'L' or 'R' (flip this if the wrong arm comes out)   // HOLD_SIDE: slides every held weapon across onto the extended arm (positive = toward the right hand)
+  const HOLD_ARM_EXT = 0.5, HOLD_REACH = -4, HOLD_SIDE = 10;
+  const HOLD_ARM_SIDE = 'R';   // the arm that holds out while you carry a weapon: 'R' is the arm drawn on your left (the one the weapon sits on)   // HOLD_SIDE: slides every held weapon across onto the extended arm (positive = toward the right hand)
   // the tip of the weapon in hand: shots start here
   function heldTip(x, y) {
     const key = RUNNER_EQUIP || (window.LION_GUN && window.LION_GUN.heldKey && window.LION_GUN.heldKey()) || "";
