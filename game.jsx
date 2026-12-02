@@ -31577,6 +31577,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
       if (id.startsWith("cat:")) { G.weaponCat(id.slice(4)); return; }   // LAYER 678: a wheel category opens its own ring
       if (id.startsWith("wpn:")) {
         const k = id.slice(4);
+        if (/^w\d+_/.test(k)) { RUNNER_API.equipFuture(k); g.p.wpn = null; return; }   // a future weapon: into the hand, not the main gun
         g.p.wpn = k; g.p.ammo = (Math.round((WPN_AMMO[k] || 0) * (window.LION_GUN && window.LION_GUN.upgOf(k) === "mag" ? 1.5 : 1)) || 6); g.p.holstered = false;
         g.rack = g.rack || []; if (g.rack.indexOf(k) < 0) g.rack.push(k);
         setHud((h) => ({ ...h, wpn: k, ammo: g.p.ammo, holstered: false }));
