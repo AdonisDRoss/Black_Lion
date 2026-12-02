@@ -17941,7 +17941,7 @@ const RUNNER_API = (function () {
   let mateMirror = false;   // true while the PARTNER is being drawn: he throws the punch you throw, with the other hand
   function punchArm() {   // the arm that is punching right now and how far out it is (0..1..0), or null
     const sl = PUNCHFX.swingUntil - performance.now();
-    if (sl <= 0 && walker.on && !mateDrawing && !held && (RUNNER_EQUIP || (window.LION_GUN && window.LION_GUN.heldKey && window.LION_GUN.heldKey()))) return { side: 'L', e: HOLD_ARM_EXT };   // a weapon in hand: the arm holds out (left arm, as drawn)
+    if (sl <= 0 && walker.on && !mateDrawing && !held && (RUNNER_EQUIP || (window.LION_GUN && window.LION_GUN.heldKey && window.LION_GUN.heldKey()))) return { side: 'R', e: HOLD_ARM_EXT };   // a weapon in hand: the arm holds out
     if (sl <= 0 || held || (mateDrawing && !mateMirror) || !walker.on) return null;
     const pr = 1 - sl / 300, e = pr < 0.3 ? pr / 0.3 : 1 - (pr - 0.3) / 0.7;   // snaps out fast, comes back slower
     return { side: (mateMirror ? -PUNCHFX.hand : PUNCHFX.hand) > 0 ? 'R' : 'L', e: Math.max(0, Math.min(1, e)) };
@@ -18805,7 +18805,7 @@ const RUNNER_API = (function () {
     w10_foam_gun:       { fwd: 14, side: 5, len: 30, gx: 0.2, gy: 0.5 },
   };
   // HOLD: while a weapon is in hand the weapon arm stays out in front (0 = hanging, 1 = fully out), and the grip reaches with it.
-  const HOLD_ARM_EXT = 0.5, HOLD_REACH = 10, HOLD_SIDE = -6;   // HOLD_SIDE: slides every held weapon across onto the extended arm (positive = toward the right hand)
+  const HOLD_ARM_EXT = 0.5, HOLD_REACH = 4, HOLD_SIDE = 10;   // HOLD_SIDE: slides every held weapon across onto the extended arm (positive = toward the right hand)
   // the tip of the weapon in hand: shots start here
   function heldTip(x, y) {
     const key = RUNNER_EQUIP || (window.LION_GUN && window.LION_GUN.heldKey && window.LION_GUN.heldKey()) || "";
@@ -22523,7 +22523,13 @@ const RUNNER_API = (function () {
         out.push({ label: c.name, sub: slot.toUpperCase() + (on ? ' · ON · PICK TO TAKE OFF' : ' · PICK TO WEAR'), icon: PD_ART['cl_' + id] || null, id: 'gear:cl:' + id }); }
       out.push(back('top')); return out;
     }
-    if (cat === 'weapons') return [...laserItems(), ...(RUNNER_RACK.list || []).map((k) => SPECIAL[k] ? { label: SPECIAL[k].name, sub: RUNNER_EQUIP === k ? 'IN HAND' : 'OWNED · PICK TO HOLD IT', icon: 'assets/runner/weapons/icons/' + (SPECIAL_ICON[k] || 'i1_laser_pistol') + '.png', id: 'wpn:' + k } : { label: (window.LION_GUN ? window.LION_GUN.name(k) : k.toUpperCase()), sub: 'OWNED · PICK TO HOLD IT', icon: (window.LION_GUN && window.LION_GUN.iconOf ? window.LION_GUN.iconOf(k) : null), id: 'gun:' + k }), ...(RUNNER_EQUIP ? [{ label: 'PISTOL', sub: 'PUT THE FUTURE WEAPON AWAY', icon: null, id: 'wpn:none' }] : []), back('top')];
+    if (cat === 'weapons' || (cat && cat.indexOf('wpn:') === 0)) {
+      const WALL = [...laserItems(), ...(RUNNER_RACK.list || []).map((k) => SPECIAL[k] ? { label: SPECIAL[k].name, sub: RUNNER_EQUIP === k ? 'IN HAND' : 'OWNED · PICK TO HOLD IT', icon: 'assets/runner/weapons/icons/' + (SPECIAL_ICON[k] || 'i1_laser_pistol') + '.png', id: 'wpn:' + k } : { label: (window.LION_GUN ? window.LION_GUN.name(k) : k.toUpperCase()), sub: 'OWNED · PICK TO HOLD IT', icon: (window.LION_GUN && window.LION_GUN.iconOf ? window.LION_GUN.iconOf(k) : null), id: 'gun:' + k }), ...(RUNNER_EQUIP ? [{ label: 'PISTOL', sub: 'PUT THE FUTURE WEAPON AWAY', icon: null, id: 'wpn:none' }] : []), back('top')];
+      const grp = (it) => { const id = it.id || ''; if (id.indexOf('gun:') === 0) { const k = id.slice(4); return /shotgun|pump|sawn/.test(k) ? 'shotguns' : /smg|uzi|mac/.test(k) ? 'smgs' : /rifle|ar15|sniper/.test(k) ? 'rifles' : /revolver|snub|sixgun/.test(k) ? 'revolvers' : 'pistols'; } return 'energy'; };
+      const GROUPS = [{ key: 'energy', label: 'ENERGY', icon: 'assets/runner/weapons/icons/i1_laser_pistol.png' }, { key: 'pistols', label: 'PISTOLS', icon: 'assets/weapons/hw_pistol_auto.png' }, { key: 'revolvers', label: 'REVOLVERS', icon: 'assets/weapons/hw_revolver.png' }, { key: 'smgs', label: 'SMGS', icon: 'assets/weapons/hw_smg_uzi.png' }, { key: 'shotguns', label: 'SHOTGUNS', icon: 'assets/weapons/hw_shotgun_long.png' }, { key: 'rifles', label: 'RIFLES', icon: 'assets/weapons/hw_rifle_auto.png' }];
+      if (cat === 'weapons') { const out = []; for (const g of GROUPS) { const n = WALL.filter((it) => grp(it) === g.key).length; if (n) out.push({ label: g.label, sub: n + ' OWNED · PICK TO OPEN', icon: g.icon, id: 'cat:wpn:' + g.key }); } out.push(back('top')); return out; }
+      const gk = cat.slice(4); return [...WALL.filter((it) => grp(it) === gk), back('weapons')];
+    }
     if (cat === 'equipment') {
       const out = [];
       if (packOn) out.push({ label: packOff ? 'PUT ON BACKPACK' : 'TAKE OFF BACKPACK', sub: PACK_KIND[packOn].name + (packOff ? ' · OFF, NOT SHOWING' : ' · ON YOUR BACK'), icon: PD_ART['pk_' + packOn] || null, id: 'gear:pack' });
@@ -46677,7 +46683,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
     };
     G.loadGuns = (list) => { const g0 = G.current; if (g0) { g0.rack = (g0.rack || []).concat(list.filter((k) => !(g0.rack || []).includes(k))); } };
     G.gunName = (k) => { const e = BIZ_MENU.guns.find((q) => q[4] === k); return e ? e[0] : String(k).toUpperCase(); };
-    window.LION_GUN = { iconOf: (k) => { const ic = wIconOf(k); return ic ? "assets/weapons/" + ic + ".png" : null; }, open: (k) => { if (G.pickOpen) G.pickOpen(k); }, loadGuns: (list) => { if (G.loadGuns) G.loadGuns(list); }, spend: () => { const g0 = G.current; if (!g0 || !g0.p || !(g0.p.ammo > 0)) return false; g0.p.ammo -= 1; return true; }, heldKey: () => { const p0 = G.current && G.current.p; return p0 && p0.wpn && !p0.holstered && !/^w\d+_/.test(p0.wpn) ? p0.wpn : null; }, name: (k) => G.gunName(k), pick: (k) => { if (/^w\d+_/.test(k)) { RUNNER_API.equipFuture(k); const pp = G.current && G.current.p; if (pp) pp.wpn = null; return; } G.pickGun && G.pickGun(k); }, upgOf: (w) => ((G.current && G.current.upg) || {})[w] || null, upg: () => (G.current && G.current.upg) || {}, setUpg: (o) => { const g0 = G.current; if (g0) g0.upg = o || {}; } };   // the bridge the Runner's wheel uses (G itself is not in its scope)
+    window.LION_GUN = { iconOf: (k) => { const al = { beretta: 'pistol_auto', smg_hk: 'mac10', sixgun: 'revolver', sawn: 'shotgun_short', pump: 'shotgun_long', brass: 'knuckles', pistol: 'pistol_auto', shotgun: 'shotgun_long', smg: 'smg_uzi', rifle: 'rifle_auto', uzi: 'smg_uzi', ak: 'rifle_auto', tommy: 'smg_uzi' }; return 'assets/weapons/hw_' + (al[k] || k) + '.png'; }, open: (k) => { if (G.pickOpen) G.pickOpen(k); }, loadGuns: (list) => { if (G.loadGuns) G.loadGuns(list); }, spend: () => { const g0 = G.current; if (!g0 || !g0.p || !(g0.p.ammo > 0)) return false; g0.p.ammo -= 1; return true; }, heldKey: () => { const p0 = G.current && G.current.p; return p0 && p0.wpn && !p0.holstered && !/^w\d+_/.test(p0.wpn) ? p0.wpn : null; }, name: (k) => G.gunName(k), pick: (k) => { if (/^w\d+_/.test(k)) { RUNNER_API.equipFuture(k); const pp = G.current && G.current.p; if (pp) pp.wpn = null; return; } G.pickGun && G.pickGun(k); }, upgOf: (w) => ((G.current && G.current.upg) || {})[w] || null, upg: () => (G.current && G.current.upg) || {}, setUpg: (o) => { const g0 = G.current; if (g0) g0.upg = o || {}; } };   // the bridge the Runner's wheel uses (G itself is not in its scope)
     G.pickGun = (k) => { const g0 = G.current; if (!g0 || !g0.p || !(g0.rack || []).includes(k)) return; const A0 = (g0.ammoBy = g0.ammoBy || {}); if (g0.p.wpn && g0.p.wpn !== k) A0[g0.p.wpn] = g0.p.ammo; g0.p.wpn = k; g0.p.ammo = A0[k] || WPN_AMMO[k] || 6; g0.p.holstered = false; };
     ["pub", "tavern"].forEach((k) => { BIZ_MENU[k] = BIZ_MENU.bar; });
     ["pizza", "chicken", "soul", "taqueria", "noodle", "italian"].forEach((k) => { BIZ_MENU[k] = BIZ_MENU.diner; });
