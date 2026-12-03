@@ -18796,7 +18796,7 @@ const RUNNER_API = (function () {
     default:            { fwd: 14, side: 5, len: 30, gx: 0.2, gy: 0.5 },
     w1_laser_pistol:    { fwd: 14, side: 5, len: 26, gx: 0.2, gy: 0.5 },
     w2_laser_rifle:     { fwd: 16, side: 4, len: 38, gx: 0.15, gy: 0.5 },
-    w4_arc_gauntlet:    { fwd: 8, side: 0, len: 18, gx: 0.5, gy: 0.5 },
+    w4_arc_gauntlet:    { fwd: 11, side: 0, len: 18, gx: 0.5, gy: 0.5 },
     w5_thermal_lance:   { fwd: 16, side: 4, len: 34, gx: 0.2, gy: 0.5 },
     w6_sound_gun:       { fwd: 14, side: 5, len: 30, gx: 0.2, gy: 0.5 },
     w7_stun_baton:      { fwd: 12, side: 3, len: 30, gx: 0.15, gy: 0.5 },
