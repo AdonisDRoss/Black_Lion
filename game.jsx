@@ -61211,6 +61211,17 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
           const lawRound = b.gang === "police" || b.gang === "cop";      // layer 572: the law does not shoot the law -- two officers on one wing were killing each other
           if (!gone && !lawRound) for (const u of policeUnits()) if (hit(u)) { gone = true; break; }
           if (!gone && !lawRound) for (const f of federals()) if (hit(f)) { gone = true; break; }
+          /* Civilians on foot too: the rounds used to pass straight through every bystander on the street. */
+          if (!gone) for (const pd of g.peds) {
+            if (pd.hp == null) pd.hp = 3;
+            if (hit(pd)) {
+              gone = true;
+              pd.mode = "panic"; pd.timer = 4; pd.fx = b.vx; pd.fy = b.vy;
+              g.pickupFlash = { nm: pd.hp <= 0 ? "DOWN" : "OUCH", t: 0.8 };
+              if (pd.hp <= 0 && !pd.dead) { pd.dead = true; pd.vx = pd.vy = 0; g.lost = (g.lost || 0) + 1; witnessed(pd.x, pd.y, 2, true); }
+              break;
+            }
+          }
           if (hit(g.p, true)) gone = true;
         }
         /* Rounds fired by one crew hit the OTHER crew. Without this a gang fight was two lines
