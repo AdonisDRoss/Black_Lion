@@ -61129,6 +61129,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
             o.vx = (dx / kl) * b.knock; o.vy = (dy / kl) * b.knock;
             o.stun = Math.max(o.stun, 0.7);
           }
+          puff(o.x, o.y - 10, 'medium');   // a hit: a spurt, so you can see it landed
           if (o.hp <= 0) cityDeathFx(o.x, o.y, o);   // every NPC's death: the blood and the break-up
           casualty(o.x, o.y, o.hp <= 0);
           if (o.hp <= 0) { dropLoot(o.x, o.y, LOOT_KING); dropWeapon(o); }
@@ -61198,6 +61199,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
             if (pd.hp == null) pd.hp = 3;
             if (hit(pd)) {
               gone = true;
+              g.pickupFlash = { nm: pd.hp <= 0 ? 'DOWN' : 'OUCH', t: 0.8 };   // you hit them: say so
               pd.mode = "panic"; pd.timer = 4; pd.fx = b.vx; pd.fy = b.vy;
               if (pd.hp <= 0 && !pd.dead) { pd.dead = true; pd.vx = pd.vy = 0; cityDeathFx(pd.x, pd.y, pd); g.lost = (g.lost || 0) + 1; witnessed(pd.x, pd.y, 2, true); }   // a civilian down: blood, and the body breaks up
               break;
