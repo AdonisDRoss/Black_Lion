@@ -4337,6 +4337,8 @@ const CAR_NOSE_SOUTH = Math.PI / 2;   // the car pictures face east; this turns 
 const CITY_DEATHS = [];
 // PROTECTED: mission givers and people in an active mission, and the partner. Rounds pass through them.
 function isProtected(o) { return !!(o && (o.keepId || o.companion || o.partner || (o.job && o.job.kind === 'MISSION'))); }
+const CITY_HITS = [];
+function cityHitFx(x, y) { CITY_HITS.push({ x, y, t0: performance.now() }); }
 function cityDeathFx(x, y, o) {
   if (o && o.fxDone) return; if (o) o.fxDone = true;
   const parts = [];
@@ -4373,8 +4375,9 @@ function huntEntranceShow(hunter, target, district) {
       '<div id="hunt-black" style="position:absolute;inset:0;background:#000;opacity:0;transition:opacity 0.6s;pointer-events:none"></div>' +
       '<div id="hunt-card" style="position:absolute;right:10px;top:10px;width:min(40vw,230px);padding:10px;border:1px solid #6ef0ff;background:rgba(8,10,14,0.85);font-size:12px;line-height:1.5"></div>' +
       '<div id="hunt-box" style="position:absolute;left:4%;right:4%;bottom:5%;min-height:90px;padding:12px;border:1px solid #e8c46a;background:rgba(8,8,12,0.9);font-size:15px;line-height:1.5;cursor:pointer"></div>';
+    d.insertAdjacentHTML("beforeend", '<div id="hunt-skip" style="position:absolute;top:8px;right:8px;padding:6px 10px;border:1px solid #6ef0ff;color:#6ef0ff;background:rgba(0,0,0,0.6);font-size:12px;letter-spacing:0.1em;z-index:2">SKIP</div>');
     document.body.appendChild(d); HUNT_ENT.el = d;
-    d.addEventListener("pointerdown", (e) => { e.preventDefault(); huntEntranceAdvance(); });
+    d.addEventListener("pointerdown", (e) => { e.preventDefault(); if (e.target && e.target.id === "hunt-skip") { huntEntranceClose(); return; } huntEntranceAdvance(); });
   }
   const el = HUNT_ENT.el; el.style.display = "block";
   el.querySelector("#hunt-black").style.opacity = "0";
@@ -4390,7 +4393,8 @@ function huntEntranceShow(hunter, target, district) {
   HUNT_ENT.hunter = hunter; HUNT_ENT.target = target; HUNT_ENT.district = district; HUNT_ENT.lines = hunter.lines;
   const hf = el.querySelector("#hunt-face"); hf.src = huntPortraitSrc(hunter); hf.onerror = () => huntFaceUrl(hunter.name, (u) => { if (u) hf.src = u; });
   HUNT_ENT.line = 0; HUNT_ENT.phase = "hall"; HUNT_ENT.t0 = performance.now();
-  HUNT_ENT.typed = ""; HUNT_ENT.hunterFace = null;
+  HUNT_ENT.typed = "";
+  HUNT_ENT.timers.push(setTimeout(() => { if (HUNT_ENT.busy) huntEntranceClose(); }, 120000));   // a watchdog: it always closes, even if a frame fails HUNT_ENT.hunterFace = null;
   HUNT_ENT.hunterFace = huntPortraitSrc(hunter);
   huntEntranceTypeLine();
   huntEntranceDraw();
@@ -16112,6 +16116,13 @@ const RUNNER_API = (function () {
   /* CITY DEATHS (drawing): a cop or a house thug going down in the city. Blood pool under them, and their body breaks into pieces (the same look as the Runner's ballistic deaths). Fades after 10 seconds. */
   function drawCityDeaths() {
     const now = performance.now();
+    for (let i = CITY_HITS.length - 1; i >= 0; i--) {
+      const h = CITY_HITS[i], t = (now - h.t0) / 400;
+      if (t > 1) { CITY_HITS.splice(i, 1); continue; }
+      ctx.save(); ctx.globalAlpha = 1 - t; ctx.fillStyle = "rgba(200,20,25,0.95)";
+      for (let k = 0; k < 6; k++) { const a = k * 1.05 + i; ctx.fillRect(h.x + Math.cos(a) * (4 + 10 * t), h.y + Math.sin(a) * (4 + 10 * t), 2.5, 2.5); }
+      ctx.restore();
+    }
     for (let i = CITY_DEATHS.length - 1; i >= 0; i--) {
       const d = CITY_DEATHS[i], t = (now - d.t0) / 1000;
       if (t > d.life) { CITY_DEATHS.splice(i, 1); continue; }
@@ -61129,7 +61140,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
             o.vx = (dx / kl) * b.knock; o.vy = (dy / kl) * b.knock;
             o.stun = Math.max(o.stun, 0.7);
           }
-          puff(o.x, o.y - 10, 'medium');   // a hit: a spurt, so you can see it landed
+          cityHitFx(o.x, o.y - 10);   // a hit: a spurt, so you can see it landed
           if (o.hp <= 0) cityDeathFx(o.x, o.y, o);   // every NPC's death: the blood and the break-up
           casualty(o.x, o.y, o.hp <= 0);
           if (o.hp <= 0) { dropLoot(o.x, o.y, LOOT_KING); dropWeapon(o); }
