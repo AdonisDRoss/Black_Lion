@@ -4333,6 +4333,16 @@ function huntFaceUrl(seed, cb) { const cell = huntFaceCell(seed); if (!cell) ret
 const HUNT_HOST_PIC = "assets/runner/portraits/host_portrait.png";
 function huntPortraitSrc(h) { return h.id === "apex" ? "assets/hunters/apex_portrait.png" : "assets/runner/opening_scene/hunter_" + h.id + ".png"; }
 const CAR_NOSE_SOUTH = Math.PI / 2;   // the car pictures face east; this turns the nose to the south door (use -Math.PI / 2 if it faces west)
+/* CITY DEATHS (shared): the list of city deaths, and the protection rule. Top level so the bullet code and the drawing can both reach them. */
+const CITY_DEATHS = [];
+// PROTECTED: mission givers and people in an active mission, and the partner. Rounds pass through them.
+function isProtected(o) { return !!(o && (o.keepId || o.companion || o.partner || (o.job && o.job.kind === 'MISSION'))); }
+function cityDeathFx(x, y, o) {
+  if (o && o.fxDone) return; if (o) o.fxDone = true;
+  const parts = [];
+  for (let i = 0; i < 5; i++) parts.push({ a: Math.random() * Math.PI * 2, sp: 40 + Math.random() * 60, sz: 3 + Math.random() * 4, rot: Math.random() * 6 });
+  CITY_DEATHS.push({ x, y, parts, t0: performance.now(), life: 10 });
+}
 const HUNT_PIECE = {};
 function huntPiece(id, part) { const k = id + "_" + part; if (!HUNT_PIECE[k]) { const im = new Image(); im.src = "assets/runner/hunters/" + k + ".png"; HUNT_PIECE[k] = im; } return HUNT_PIECE[k]; }
 // the hunter walking: legs swing, arms hang, torso in the middle. Apex is one whole picture.
@@ -16099,16 +16109,7 @@ const RUNNER_API = (function () {
     const k = PUFF.pick[size] || PUFF.pick.small;
     PUFF.list.push({ x, y, t: 0, life: PUFF.life[size] || 1.3, S: PUFF.base[size] || 30, key: 'puff_' + k[Math.floor(Math.random() * k.length)] });
   }
-  /* CITY DEATHS: a cop or a house thug going down in the city. Blood pool under them, and their body breaks into pieces (the same look as the Runner's ballistic deaths). Fades after 10 seconds. */
-  const CITY_DEATHS = [];
-  // PROTECTED: mission givers and people in an active mission, and the partner. Rounds pass through them.
-  function isProtected(o) { return !!(o && (o.keepId || o.companion || o.partner || (o.job && o.job.kind === 'MISSION'))); }
-  function cityDeathFx(x, y, o) {
-    if (o && o.fxDone) return; if (o) o.fxDone = true;
-    const parts = [];
-    for (let i = 0; i < 5; i++) parts.push({ a: Math.random() * Math.PI * 2, sp: 40 + Math.random() * 60, sz: 3 + Math.random() * 4, rot: Math.random() * 6 });
-    CITY_DEATHS.push({ x, y, parts, t0: performance.now(), life: 10 });
-  }
+  /* CITY DEATHS (drawing): a cop or a house thug going down in the city. Blood pool under them, and their body breaks into pieces (the same look as the Runner's ballistic deaths). Fades after 10 seconds. */
   function drawCityDeaths() {
     const now = performance.now();
     for (let i = CITY_DEATHS.length - 1; i >= 0; i--) {
