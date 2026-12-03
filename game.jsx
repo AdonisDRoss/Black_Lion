@@ -16099,6 +16099,31 @@ const RUNNER_API = (function () {
     const k = PUFF.pick[size] || PUFF.pick.small;
     PUFF.list.push({ x, y, t: 0, life: PUFF.life[size] || 1.3, S: PUFF.base[size] || 30, key: 'puff_' + k[Math.floor(Math.random() * k.length)] });
   }
+  /* CITY DEATHS: a cop or a house thug going down in the city. Blood pool under them, and their body breaks into pieces (the same look as the Runner's ballistic deaths). Fades after 10 seconds. */
+  const CITY_DEATHS = [];
+  // PROTECTED: mission givers and people in an active mission, and the partner. Rounds pass through them.
+  function isProtected(o) { return !!(o && (o.keepId || o.companion || o.partner || (o.job && o.job.kind === 'MISSION'))); }
+  function cityDeathFx(x, y, o) {
+    if (o && o.fxDone) return; if (o) o.fxDone = true;
+    const parts = [];
+    for (let i = 0; i < 5; i++) parts.push({ a: Math.random() * Math.PI * 2, sp: 40 + Math.random() * 60, sz: 3 + Math.random() * 4, rot: Math.random() * 6 });
+    CITY_DEATHS.push({ x, y, parts, t0: performance.now(), life: 10 });
+  }
+  function drawCityDeaths() {
+    const now = performance.now();
+    for (let i = CITY_DEATHS.length - 1; i >= 0; i--) {
+      const d = CITY_DEATHS[i], t = (now - d.t0) / 1000;
+      if (t > d.life) { CITY_DEATHS.splice(i, 1); continue; }
+      const fade = t > d.life - 2 ? Math.max(0, (d.life - t) / 2) : 1, land = Math.min(1, t / 0.5), pool = Math.min(1, t / 1.5);
+      ctx.save(); ctx.globalAlpha = fade;
+      ctx.fillStyle = "rgba(120,10,12,0.85)"; ctx.beginPath(); ctx.ellipse(d.x, d.y, 4 + 14 * pool, 2 + 7 * pool, 0, 0, Math.PI * 2); ctx.fill();
+      for (const p of d.parts) {
+        const dist = p.sp * 0.5 * land, px = d.x + Math.cos(p.a) * dist, py = d.y + Math.sin(p.a) * dist;
+        ctx.save(); ctx.translate(px, py); ctx.rotate(p.rot + t * 2 * land); ctx.fillStyle = "rgba(150,20,25,0.95)"; ctx.fillRect(-p.sz / 2, -p.sz / 2, p.sz, p.sz * 0.6); ctx.restore();
+      }
+      ctx.restore();
+    }
+  }
   function drawPuffs(dt) {
     for (let n = PUFF.list.length - 1; n >= 0; n--) {
       const p = PUFF.list[n]; p.t += dt;
@@ -18497,6 +18522,7 @@ const RUNNER_API = (function () {
     }
     ctx.restore();
     ctx.save();
+    drawCityDeaths();                                    // the cops and thugs that went down
     drawPuffs(dt);                                       // LAYER 622: smoke sits on the street, under the flying traffic
     // the flying traffic, drawn with its altitude; a labelled car shows its check
     for (const inc of incidents) if (inc.tow && (inc.stage === 'lift' || inc.stage === 'haul')) drawAirTow(inc.tow, now);   // LAYER 630: the truck under its load
@@ -19168,6 +19194,7 @@ const RUNNER_API = (function () {
   // the countdown ran out: the hunters come in from the ring, close enough that the trail holds
   function canAlert(x, y) {
     if (alertOn || !canUp()) return;   // LAYER 741: no hunters by day, or before the partner is found
+    if (!(window.LION_GUN && window.LION_GUN.isNight && window.LION_GUN.isNight())) return;   // the C.A.N. wanted countdown only sends hunters at night
     alertOn = true; hunters = []; const arts = huntArts();
     for (let k = 0; k < HUNT.n; k++) {
       const a = (k / HUNT.n) * Math.PI * 2 + rnd(-0.4, 0.4);
@@ -20015,7 +20042,7 @@ const RUNNER_API = (function () {
     route.reverse();
     return route.map((k) => ({ x: b.x + ((k % N.nx) + 0.5) * THUG_CS, y: b.y + (Math.floor(k / N.nx) + 0.5) * THUG_CS }));
   }
-  function thugDown(t) { if (t.dead) return; t.dead = true; t.hp = 0; puff(t.x, t.y, 'medium'); say(t.name + ' IS DOWN.', 2); checkHouseThugs(); }
+  function thugDown(t) { if (t.dead) return; t.dead = true; t.hp = 0; puff(t.x, t.y, 'medium'); cityDeathFx(t.x, t.y, t); say(t.name + ' IS DOWN.', 2); checkHouseThugs(); }
   function checkHouseThugs() {
     if (!houseThugs || houseThugsDone || !houseThugs.every((t) => t.dead)) return;
     houseThugsDone = true;
@@ -22302,8 +22329,36 @@ const RUNNER_API = (function () {
   }
   const FX_IMG = {};
   function fxImg(name) { if (!FX_IMG[name]) { const im = new Image(); im.src = "assets/runner/fx/" + name + ".png"; FX_IMG[name] = im; } return FX_IMG[name]; }
+  /* DEATHS: how a hunter goes down. Energy turns them to dust that settles into a pile; ballistic cuts them into pieces. Both leave blood, and fade after 10 seconds. */
+  const DEATHS = []; let LAST_SHOT_KIND = "energy";
+  function deathFx(x, y, kind) {
+    const parts = [], n = kind === "ballistic" ? 5 : 16;
+    for (let i = 0; i < n; i++) parts.push({ a: Math.random() * Math.PI * 2, sp: 40 + Math.random() * 60, sz: kind === "ballistic" ? 3 + Math.random() * 4 : 1.5 + Math.random() * 1.5, rot: Math.random() * 6 });
+    DEATHS.push({ x, y, kind, parts, t0: performance.now(), life: 10 });
+  }
+  function drawDeathFx() {
+    const now = performance.now();
+    for (let i = DEATHS.length - 1; i >= 0; i--) {
+      const d = DEATHS[i], t = (now - d.t0) / 1000;
+      if (t > d.life) { DEATHS.splice(i, 1); continue; }
+      const fade = t > d.life - 2 ? Math.max(0, (d.life - t) / 2) : 1, land = Math.min(1, t / 0.5), pool = Math.min(1, t / 1.5);
+      ctx.save(); ctx.globalAlpha = fade;
+      ctx.fillStyle = "rgba(120,10,12,0.85)"; ctx.beginPath(); ctx.ellipse(d.x, d.y, 4 + 14 * pool, 2 + 7 * pool, 0, 0, Math.PI * 2); ctx.fill();   // the blood
+      for (const p of d.parts) {
+        if (d.kind === "ballistic") {   // cut pieces fly out and come to rest
+          const dist = p.sp * 0.5 * land, px = d.x + Math.cos(p.a) * dist, py = d.y + Math.sin(p.a) * dist;
+          ctx.save(); ctx.translate(px, py); ctx.rotate(p.rot + t * 2 * land); ctx.fillStyle = "rgba(150,20,25,0.95)"; ctx.fillRect(-p.sz / 2, -p.sz / 2, p.sz, p.sz * 0.6); ctx.restore();
+        } else {   // dust: sprays out, then settles into a pile
+          const dist = land < 1 ? p.sp * 0.4 * land : 4 + (p.sp / 100) * 8, px = d.x + Math.cos(p.a) * dist, py = d.y + Math.sin(p.a) * dist * 0.5;
+          ctx.fillStyle = "rgba(170,160,150,0.9)"; ctx.fillRect(px, py, p.sz, p.sz);
+        }
+      }
+      ctx.restore();
+    }
+  }
   function drawSFX() {   // the future weapons' effects, drawn in code over the world
     const now = performance.now();
+    drawDeathFx();
     for (let i = NET_TRAPS.length - 1; i >= 0; i--) {
       const tr = NET_TRAPS[i]; if (tr.until < now) { NET_TRAPS.splice(i, 1); continue; }
       if (now >= tr.nextTick) { tr.nextTick = now + 1000; for (const q of foesIn(tr.x, tr.y, tr.r)) { q.hp = (q.hp == null ? 100 : q.hp) - 2; stunFoe(q, 1.2); } }
@@ -22361,7 +22416,8 @@ const RUNNER_API = (function () {
     SFX.push({ k: "rifle", x0: heldTip(px, py).x, y0: heldTip(px, py).y, x1: px + dx * range, y1: py + dy * range, until: now + 160, life: 160 });
     return true;
   }
-  function fire(fromPunch) {   // fromPunch: the PUNCH button (B or F). It fires a pistol that is already out, but never draws one.
+  function fire(fromPunch) {
+    LAST_SHOT_KIND = (!RUNNER_EQUIP && window.LION_GUN && window.LION_GUN.heldKey && window.LION_GUN.heldKey()) ? "ballistic" : "energy";   // fromPunch: the PUNCH button (B or F). It fires a pistol that is already out, but never draws one.
     // A FUTURE WEAPON IN HAND goes straight to its own shot, before the laser code can take the button. The punch button never fires it.
     if (RUNNER_EQUIP && SPECIAL[RUNNER_EQUIP] && RUN_ON && walker.on && !lobby) { LASER.drawn = false; if (fromPunch) return false; DBG.last = "future " + RUNNER_EQUIP; return fireSpecial(RUNNER_EQUIP); }
     if (PMB.inside) return false;   // LAYER 709: no shooting in the bar
@@ -22398,7 +22454,7 @@ const RUNNER_API = (function () {
       if (houseThugs && houseThugs.includes(hit)) thugDown(hit);   // LAYER 748: the pistol puts a house thug down either way
       else if (mates.includes(hit)) mateHit(hit);   // LAYER 679: a teammate is stunned, not killed
       else if (!hunters.includes(hit)) { if (kill) harmHit(hit); else { hit.stunT = stunSec; say('STUNNED FOR ' + stunSec + ' SECONDS.', 2); } }   // LAYER 683: a civilian, gang member or cop; LAYER 703: HARM hurts them
-      else if (kill) { rlog('hunter_down', { who: hit.name, zone: rZoneAt(hit.x, hit.y) }); hit.dead = true; hit.dying = HUNT.dyingT; puff(hit.x, hit.y, 'medium'); neutralize(hit); say('HUNTER DOWN.', 2); }
+      else if (kill) { rlog('hunter_down', { who: hit.name, zone: rZoneAt(hit.x, hit.y) }); hit.dead = true; hit.dying = HUNT.dyingT; puff(hit.x, hit.y, 'medium'); deathFx(hit.x, hit.y, LAST_SHOT_KIND); neutralize(hit); say('HUNTER DOWN.', 2); }
       else { rlog('hunter_stun', { who: hit.name, zone: rZoneAt(hit.x, hit.y) }); hit.stunT = stunSec; neutralize(hit); say('STUNNED FOR ' + stunSec + ' SECONDS.', 2); }
     }
     LASER.beams.push({ x0: ox, y0: oy, x1: ex, y1: ey, kill, until: now + 180 });
@@ -22433,7 +22489,7 @@ const RUNNER_API = (function () {
       if (houseThugs && houseThugs.includes(hit)) thugDown(hit);   // LAYER 748: the pistol puts a house thug down either way
       else if (mates.includes(hit)) mateHit(hit);   // LAYER 679: a teammate is stunned, not killed
       else if (!hunters.includes(hit)) { if (kill) harmHit(hit); else { hit.stunT = stunSec; say('STUNNED FOR ' + stunSec + ' SECONDS.', 2); } }   // LAYER 683: a civilian, gang member or cop; LAYER 703: HARM hurts them
-      else if (kill) { rlog('hunter_down', { who: hit.name, zone: rZoneAt(hit.x, hit.y) }); hit.dead = true; hit.dying = HUNT.dyingT; puff(hit.x, hit.y, 'medium'); neutralize(hit); say('HUNTER DOWN.', 2); }
+      else if (kill) { rlog('hunter_down', { who: hit.name, zone: rZoneAt(hit.x, hit.y) }); hit.dead = true; hit.dying = HUNT.dyingT; puff(hit.x, hit.y, 'medium'); deathFx(hit.x, hit.y, LAST_SHOT_KIND); neutralize(hit); say('HUNTER DOWN.', 2); }
       else { rlog('hunter_stun', { who: hit.name, zone: rZoneAt(hit.x, hit.y) }); hit.stunT = stunSec; neutralize(hit); say('STUNNED FOR ' + stunSec + ' SECONDS.', 2); }
     }
     LASER.beams.push({ x0: ox, y0: oy, x1: ex, y1: ey, kill, until: now + 180 });
@@ -28900,6 +28956,7 @@ export default function IronLionLayer004() {
     }
     function copDown(u, why) {
       if (!u || !u.nm) return;
+      cityDeathFx(u.x, u.y, u);
       const R = (g.roster = g.roster || { out: {}, resting: {} });
       delete R.out[u.nm];
       R.resting[u.nm] = Date.now() + COP_REST * 1000;     // he is not back tonight
@@ -46685,7 +46742,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
     };
     G.loadGuns = (list) => { const g0 = G.current; if (g0) { g0.rack = (g0.rack || []).concat(list.filter((k) => !(g0.rack || []).includes(k))); } };
     G.gunName = (k) => { const e = BIZ_MENU.guns.find((q) => q[4] === k); return e ? e[0] : String(k).toUpperCase(); };
-    window.LION_GUN = { iconOf: (k) => { const al = { beretta: 'pistol_auto', smg_hk: 'mac10', sixgun: 'revolver', sawn: 'shotgun_short', pump: 'shotgun_long', brass: 'knuckles', pistol: 'pistol_auto', shotgun: 'shotgun_long', smg: 'smg_uzi', rifle: 'rifle_auto', uzi: 'smg_uzi', ak: 'rifle_auto', tommy: 'smg_uzi' }; return 'assets/weapons/hw_' + (al[k] || k) + '.png'; }, open: (k) => { if (G.pickOpen) G.pickOpen(k); }, loadGuns: (list) => { if (G.loadGuns) G.loadGuns(list); }, spend: () => { const g0 = G.current; if (!g0 || !g0.p || !(g0.p.ammo > 0)) return false; g0.p.ammo -= 1; return true; }, heldKey: () => { const p0 = G.current && G.current.p; return p0 && p0.wpn && !p0.holstered && !/^w\d+_/.test(p0.wpn) ? p0.wpn : null; }, name: (k) => G.gunName(k), pick: (k) => { if (/^w\d+_/.test(k)) { RUNNER_API.equipFuture(k); const pp = G.current && G.current.p; if (pp) pp.wpn = null; return; } G.pickGun && G.pickGun(k); }, upgOf: (w) => ((G.current && G.current.upg) || {})[w] || null, upg: () => (G.current && G.current.upg) || {}, setUpg: (o) => { const g0 = G.current; if (g0) g0.upg = o || {}; } };   // the bridge the Runner's wheel uses (G itself is not in its scope)
+    window.LION_GUN = { isNight: () => { const c = (G.current && G.current.clock) || 0; return c >= 21 * 60 + 30 || c < 6 * 60; }, iconOf: (k) => { const al = { beretta: 'pistol_auto', smg_hk: 'mac10', sixgun: 'revolver', sawn: 'shotgun_short', pump: 'shotgun_long', brass: 'knuckles', pistol: 'pistol_auto', shotgun: 'shotgun_long', smg: 'smg_uzi', rifle: 'rifle_auto', uzi: 'smg_uzi', ak: 'rifle_auto', tommy: 'smg_uzi' }; return 'assets/weapons/hw_' + (al[k] || k) + '.png'; }, open: (k) => { if (G.pickOpen) G.pickOpen(k); }, loadGuns: (list) => { if (G.loadGuns) G.loadGuns(list); }, spend: () => { const g0 = G.current; if (!g0 || !g0.p || !(g0.p.ammo > 0)) return false; g0.p.ammo -= 1; return true; }, heldKey: () => { const p0 = G.current && G.current.p; return p0 && p0.wpn && !p0.holstered && !/^w\d+_/.test(p0.wpn) ? p0.wpn : null; }, name: (k) => G.gunName(k), pick: (k) => { if (/^w\d+_/.test(k)) { RUNNER_API.equipFuture(k); const pp = G.current && G.current.p; if (pp) pp.wpn = null; return; } G.pickGun && G.pickGun(k); }, upgOf: (w) => ((G.current && G.current.upg) || {})[w] || null, upg: () => (G.current && G.current.upg) || {}, setUpg: (o) => { const g0 = G.current; if (g0) g0.upg = o || {}; } };   // the bridge the Runner's wheel uses (G itself is not in its scope)
     G.pickGun = (k) => { const g0 = G.current; if (!g0 || !g0.p || !(g0.rack || []).includes(k)) return; const A0 = (g0.ammoBy = g0.ammoBy || {}); if (g0.p.wpn && g0.p.wpn !== k) A0[g0.p.wpn] = g0.p.ammo; g0.p.wpn = k; g0.p.ammo = A0[k] || WPN_AMMO[k] || 6; g0.p.holstered = false; };
     ["pub", "tavern"].forEach((k) => { BIZ_MENU[k] = BIZ_MENU.bar; });
     ["pizza", "chicken", "soul", "taqueria", "noodle", "italian"].forEach((k) => { BIZ_MENU[k] = BIZ_MENU.diner; });
@@ -61054,6 +61111,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
         const hit = (o, isPlayer) => {
           if (!o || (o.hp != null && o.hp <= 0)) return false;
           if (o === b.src) return false;                    // layer 572: a man is not hit by his own round (it starts inside him)
+          if (!isPlayer && isProtected(o)) return false;   // mission givers, mission people and the partner are not shot
           const dx = b.x - sx, dy = b.y - sy, len2 = dx * dx + dy * dy || 1;
           let t = ((o.x - sx) * dx + (o.y - sy) * dy) / len2;
           t = Math.max(0, Math.min(1, t));
@@ -61070,6 +61128,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
             o.vx = (dx / kl) * b.knock; o.vy = (dy / kl) * b.knock;
             o.stun = Math.max(o.stun, 0.7);
           }
+          if (o.hp <= 0) cityDeathFx(o.x, o.y, o);   // every NPC's death: the blood and the break-up
           casualty(o.x, o.y, o.hp <= 0);
           if (o.hp <= 0) { dropLoot(o.x, o.y, LOOT_KING); dropWeapon(o); }
           return true;
@@ -61139,7 +61198,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
             if (hit(pd)) {
               gone = true;
               pd.mode = "panic"; pd.timer = 4; pd.fx = b.vx; pd.fy = b.vy;
-              if (pd.hp <= 0) { g.lost = (g.lost || 0) + 1; witnessed(pd.x, pd.y, 2, true); }
+              if (pd.hp <= 0 && !pd.dead) { pd.dead = true; pd.vx = pd.vy = 0; cityDeathFx(pd.x, pd.y, pd); g.lost = (g.lost || 0) + 1; witnessed(pd.x, pd.y, 2, true); }   // a civilian down: blood, and the body breaks up
               break;
             }
           }
