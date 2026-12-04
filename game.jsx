@@ -4332,7 +4332,7 @@ function huntFaceUrl(seed, cb) { const cell = huntFaceCell(seed); if (!cell) ret
 /* PORTRAITS: the same files the opening menu uses. The host is VERNON PIKE; each hunter's is assets/runner/opening_scene/hunter_<key>.png. */
 const HUNT_HOST_PIC = "assets/runner/portraits/host_portrait.png";
 function huntPortraitSrc(h) { return h.id === "apex" ? "assets/hunters/apex_portrait.png" : "assets/runner/opening_scene/hunter_" + h.id + ".png"; }
-const CAR_NOSE_SOUTH = Math.PI / 2;   // the car pictures face east; this turns the nose to the south door (use -Math.PI / 2 if it faces west)
+const CAR_NOSE_SOUTH = -Math.PI / 2;   // the car pictures face east; this turns the nose to the south door (use -Math.PI / 2 if it faces west)
 /* CITY DEATHS (shared): the list of city deaths, and the protection rule. Top level so the bullet code and the drawing can both reach them. */
 const CITY_DEATHS = [];
 // PROTECTED: mission givers and people in an active mission, and the partner. Rounds pass through them.
@@ -18881,7 +18881,7 @@ const RUNNER_API = (function () {
     if (!DBG.el) { DBG.el = document.createElement("div"); DBG.el.style.cssText = "position:fixed;left:6px;bottom:6px;z-index:9999;background:rgba(0,0,0,0.75);color:#6ef0ff;font:11px monospace;padding:4px 6px;pointer-events:none;white-space:pre;line-height:1.35"; document.body.appendChild(DBG.el); }
     const hk = window.LION_GUN && window.LION_GUN.heldKey ? window.LION_GUN.heldKey() : "n/a";
     const src = heldSrcFor(); const im = src ? HELD_SRC[src] : null;
-    DBG.el.textContent = "BUILD dbg-3\nEQUIP " + RUNNER_EQUIP + "\nHELD(main) " + hk + "\nLASER drawn=" + LASER.drawn + " has=" + LASER.has + "\nSPRITE " + (src || "none") + "\nloaded " + (im ? (im.complete && im.naturalWidth > 0) : "n/a") + "\nRACK " + (RUNNER_RACK.list || []).length + " future: " + (RUNNER_RACK.list || []).filter((k) => SPECIAL[k]).join(",") + "\nlast pick " + DBG.pick + "\nlast shot " + DBG.last;
+    DBG.el.textContent = "BUILD dbg-4\nEQUIP " + RUNNER_EQUIP + "\nHELD(main) " + hk + "\nLASER drawn=" + LASER.drawn + " has=" + LASER.has + "\nSPRITE " + (src || "none") + "\nloaded " + (im ? (im.complete && im.naturalWidth > 0) : "n/a") + "\nRACK " + (RUNNER_RACK.list || []).length + " future: " + (RUNNER_RACK.list || []).filter((k) => SPECIAL[k]).join(",") + "\nlast pick " + DBG.pick + "\nlast shot " + DBG.last;
   }
   function drawSneakWalker(x, y) {
     if (walker.on) dbgShow();
@@ -22341,6 +22341,18 @@ const RUNNER_API = (function () {
   }
   const FX_IMG = {};
   function fxImg(name) { if (!FX_IMG[name]) { const im = new Image(); im.src = "assets/runner/fx/" + name + ".png"; FX_IMG[name] = im; } return FX_IMG[name]; }
+  /* SMOKE: energy hits leave a little black smoke, not blood. */
+  const SMOKE = [];
+  function smokeFx(x, y) { for (let i = 0; i < 5; i++) SMOKE.push({ x: x + (Math.random() - 0.5) * 8, y: y + (Math.random() - 0.5) * 6, vx: (Math.random() - 0.5) * 10, vy: -8 - Math.random() * 10, r: 3 + Math.random() * 4, t0: performance.now() }); }
+  function drawSmoke() {
+    const now = performance.now();
+    for (let i = SMOKE.length - 1; i >= 0; i--) {
+      const p = SMOKE[i], t = (now - p.t0) / 1000;
+      if (t > 1.2) { SMOKE.splice(i, 1); continue; }
+      ctx.save(); ctx.globalAlpha = 0.7 * (1 - t / 1.2); ctx.fillStyle = "rgba(20,20,22,1)";
+      ctx.beginPath(); ctx.arc(p.x + p.vx * t, p.y + p.vy * t, p.r * (1 + t), 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+  }
   /* DEATHS: how a hunter goes down. Energy turns them to dust that settles into a pile; ballistic cuts them into pieces. Both leave blood, and fade after 10 seconds. */
   const DEATHS = []; let LAST_SHOT_KIND = "energy";
   function deathFx(x, y, kind) {
@@ -22355,7 +22367,7 @@ const RUNNER_API = (function () {
       if (t > d.life) { DEATHS.splice(i, 1); continue; }
       const fade = t > d.life - 2 ? Math.max(0, (d.life - t) / 2) : 1, land = Math.min(1, t / 0.5), pool = Math.min(1, t / 1.5);
       ctx.save(); ctx.globalAlpha = fade;
-      ctx.fillStyle = "rgba(120,10,12,0.85)"; ctx.beginPath(); ctx.ellipse(d.x, d.y, 4 + 14 * pool, 2 + 7 * pool, 0, 0, Math.PI * 2); ctx.fill();   // the blood
+      if (d.kind === "ballistic") { ctx.fillStyle = "rgba(120,10,12,0.85)"; ctx.beginPath(); ctx.ellipse(d.x, d.y, 4 + 14 * pool, 2 + 7 * pool, 0, 0, Math.PI * 2); ctx.fill(); }   // the blood: ballistic only
       for (const p of d.parts) {
         if (d.kind === "ballistic") {   // cut pieces fly out and come to rest
           const dist = p.sp * 0.5 * land, px = d.x + Math.cos(p.a) * dist, py = d.y + Math.sin(p.a) * dist;
@@ -22371,6 +22383,7 @@ const RUNNER_API = (function () {
   function drawSFX() {   // the future weapons' effects, drawn in code over the world
     const now = performance.now();
     drawDeathFx();
+    drawSmoke();
     for (let i = NET_TRAPS.length - 1; i >= 0; i--) {
       const tr = NET_TRAPS[i]; if (tr.until < now) { NET_TRAPS.splice(i, 1); continue; }
       if (now >= tr.nextTick) { tr.nextTick = now + 1000; for (const q of foesIn(tr.x, tr.y, tr.r)) { q.hp = (q.hp == null ? 100 : q.hp) - 2; stunFoe(q, 1.2); } }
@@ -22421,7 +22434,7 @@ const RUNNER_API = (function () {
   function fireBallistic(k) {
     DBG.last = "ballistic " + k;
     const now = performance.now(); if (now - BAL.last < 260) return true; BAL.last = now;
-    if (!(window.LION_GUN && window.LION_GUN.spend && window.LION_GUN.spend())) { say("EMPTY. RELOAD AT THE WHEEL.", 2); return true; }
+    if (!(window.LION_GUN && window.LION_GUN.spend && window.LION_GUN.spend())) { const ok = window.LION_GUN && window.LION_GUN.reload && window.LION_GUN.reload(k); say(ok ? "RELOADED" : "EMPTY", 2); return true; }   // empty: the fire button reloads
     const a = walker.heading || 0, dx = Math.cos(a), dy = Math.sin(a), px = walker.x, py = walker.y, range = BAL_RANGE[k] || 240;
     if (/shotgun/.test(k)) { for (const q of foesIn(px, py, range)) { if (Math.cos(Math.atan2(q.y - py, q.x - px) - a) > 0.86) stunFoe(q, HUNT.stun); } }
     else { const h = foeOnRay(px, py, dx, dy, range, 14); if (h) stunFoe(h, HUNT.stun); }
@@ -22466,7 +22479,7 @@ const RUNNER_API = (function () {
       if (houseThugs && houseThugs.includes(hit)) thugDown(hit);   // LAYER 748: the pistol puts a house thug down either way
       else if (mates.includes(hit)) mateHit(hit);   // LAYER 679: a teammate is stunned, not killed
       else if (!hunters.includes(hit)) { if (kill) harmHit(hit); else { hit.stunT = stunSec; say('STUNNED FOR ' + stunSec + ' SECONDS.', 2); } }   // LAYER 683: a civilian, gang member or cop; LAYER 703: HARM hurts them
-      else if (kill) { rlog('hunter_down', { who: hit.name, zone: rZoneAt(hit.x, hit.y) }); hit.dead = true; hit.dying = HUNT.dyingT; puff(hit.x, hit.y, 'medium'); deathFx(hit.x, hit.y, LAST_SHOT_KIND); neutralize(hit); say('HUNTER DOWN.', 2); }
+      else if (kill) { rlog('hunter_down', { who: hit.name, zone: rZoneAt(hit.x, hit.y) }); hit.dead = true; hit.dying = HUNT.dyingT; (LAST_SHOT_KIND === 'energy' ? smokeFx(hit.x, hit.y) : puff(hit.x, hit.y, 'medium')); deathFx(hit.x, hit.y, LAST_SHOT_KIND); neutralize(hit); say('HUNTER DOWN.', 2); }
       else { rlog('hunter_stun', { who: hit.name, zone: rZoneAt(hit.x, hit.y) }); hit.stunT = stunSec; neutralize(hit); say('STUNNED FOR ' + stunSec + ' SECONDS.', 2); }
     }
     LASER.beams.push({ x0: ox, y0: oy, x1: ex, y1: ey, kill, until: now + 180 });
@@ -22501,7 +22514,7 @@ const RUNNER_API = (function () {
       if (houseThugs && houseThugs.includes(hit)) thugDown(hit);   // LAYER 748: the pistol puts a house thug down either way
       else if (mates.includes(hit)) mateHit(hit);   // LAYER 679: a teammate is stunned, not killed
       else if (!hunters.includes(hit)) { if (kill) harmHit(hit); else { hit.stunT = stunSec; say('STUNNED FOR ' + stunSec + ' SECONDS.', 2); } }   // LAYER 683: a civilian, gang member or cop; LAYER 703: HARM hurts them
-      else if (kill) { rlog('hunter_down', { who: hit.name, zone: rZoneAt(hit.x, hit.y) }); hit.dead = true; hit.dying = HUNT.dyingT; puff(hit.x, hit.y, 'medium'); deathFx(hit.x, hit.y, LAST_SHOT_KIND); neutralize(hit); say('HUNTER DOWN.', 2); }
+      else if (kill) { rlog('hunter_down', { who: hit.name, zone: rZoneAt(hit.x, hit.y) }); hit.dead = true; hit.dying = HUNT.dyingT; (LAST_SHOT_KIND === 'energy' ? smokeFx(hit.x, hit.y) : puff(hit.x, hit.y, 'medium')); deathFx(hit.x, hit.y, LAST_SHOT_KIND); neutralize(hit); say('HUNTER DOWN.', 2); }
       else { rlog('hunter_stun', { who: hit.name, zone: rZoneAt(hit.x, hit.y) }); hit.stunT = stunSec; neutralize(hit); say('STUNNED FOR ' + stunSec + ' SECONDS.', 2); }
     }
     LASER.beams.push({ x0: ox, y0: oy, x1: ex, y1: ey, kill, until: now + 180 });
@@ -22535,7 +22548,7 @@ const RUNNER_API = (function () {
       rlog('hunter_stun', { who: hit.name, zone: rZoneAt(hit.x, hit.y) }); hit.stunT = HUNT.stun; neutralize(hit);
       say('STUNNED FOR ' + HUNT.stun + ' SECONDS.', 2);
     }
-    puff(ox, oy, 'small');
+    (LAST_SHOT_KIND === 'energy' ? smokeFx(ox, oy) : puff(ox, oy, 'small'));   // energy impacts: black smoke, not blood
     LASER.beams.push({ x0: ox, y0: oy, x1: ex, y1: ey, kill: false, until: now + 180 });
     return true;
   }
@@ -46754,7 +46767,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
     };
     G.loadGuns = (list) => { const g0 = G.current; if (g0) { g0.rack = (g0.rack || []).concat(list.filter((k) => !(g0.rack || []).includes(k))); } };
     G.gunName = (k) => { const e = BIZ_MENU.guns.find((q) => q[4] === k); return e ? e[0] : String(k).toUpperCase(); };
-    window.LION_GUN = { isNight: () => { const c = (G.current && G.current.clock) || 0; return c >= 21 * 60 + 30 || c < 6 * 60; }, iconOf: (k) => { const al = { beretta: 'pistol_auto', smg_hk: 'mac10', sixgun: 'revolver', sawn: 'shotgun_short', pump: 'shotgun_long', brass: 'knuckles', pistol: 'pistol_auto', shotgun: 'shotgun_long', smg: 'smg_uzi', rifle: 'rifle_auto', uzi: 'smg_uzi', ak: 'rifle_auto', tommy: 'smg_uzi' }; return 'assets/weapons/hw_' + (al[k] || k) + '.png'; }, open: (k) => { if (G.pickOpen) G.pickOpen(k); }, loadGuns: (list) => { if (G.loadGuns) G.loadGuns(list); }, spend: () => { const g0 = G.current; if (!g0 || !g0.p || !(g0.p.ammo > 0)) return false; g0.p.ammo -= 1; return true; }, heldKey: () => { const p0 = G.current && G.current.p; return p0 && p0.wpn && !p0.holstered && !/^w\d+_/.test(p0.wpn) ? p0.wpn : null; }, name: (k) => G.gunName(k), pick: (k) => { if (/^w\d+_/.test(k)) { RUNNER_API.equipFuture(k); const pp = G.current && G.current.p; if (pp) pp.wpn = null; return; } G.pickGun && G.pickGun(k); }, upgOf: (w) => ((G.current && G.current.upg) || {})[w] || null, upg: () => (G.current && G.current.upg) || {}, setUpg: (o) => { const g0 = G.current; if (g0) g0.upg = o || {}; } };   // the bridge the Runner's wheel uses (G itself is not in its scope)
+    window.LION_GUN = { reload: (k) => { const g0 = G.current; if (!g0 || !g0.p) return false; g0.p.ammo = Math.round((WPN_AMMO[k] || 6) * (window.LION_GUN && window.LION_GUN.upgOf(k) === 'mag' ? 1.5 : 1)) || 6; return true; }, isNight: () => { const c = (G.current && G.current.clock) || 0; return c >= 21 * 60 + 30 || c < 6 * 60; }, iconOf: (k) => { const al = { beretta: 'pistol_auto', smg_hk: 'mac10', sixgun: 'revolver', sawn: 'shotgun_short', pump: 'shotgun_long', brass: 'knuckles', pistol: 'pistol_auto', shotgun: 'shotgun_long', smg: 'smg_uzi', rifle: 'rifle_auto', uzi: 'smg_uzi', ak: 'rifle_auto', tommy: 'smg_uzi' }; return 'assets/weapons/hw_' + (al[k] || k) + '.png'; }, open: (k) => { if (G.pickOpen) G.pickOpen(k); }, loadGuns: (list) => { if (G.loadGuns) G.loadGuns(list); }, spend: () => { const g0 = G.current; if (!g0 || !g0.p || !(g0.p.ammo > 0)) return false; g0.p.ammo -= 1; return true; }, heldKey: () => { const p0 = G.current && G.current.p; return p0 && p0.wpn && !p0.holstered && !/^w\d+_/.test(p0.wpn) ? p0.wpn : null; }, name: (k) => G.gunName(k), pick: (k) => { if (/^w\d+_/.test(k)) { RUNNER_API.equipFuture(k); const pp = G.current && G.current.p; if (pp) pp.wpn = null; return; } G.pickGun && G.pickGun(k); }, upgOf: (w) => ((G.current && G.current.upg) || {})[w] || null, upg: () => (G.current && G.current.upg) || {}, setUpg: (o) => { const g0 = G.current; if (g0) g0.upg = o || {}; } };   // the bridge the Runner's wheel uses (G itself is not in its scope)
     G.pickGun = (k) => { const g0 = G.current; if (!g0 || !g0.p || !(g0.rack || []).includes(k)) return; const A0 = (g0.ammoBy = g0.ammoBy || {}); if (g0.p.wpn && g0.p.wpn !== k) A0[g0.p.wpn] = g0.p.ammo; g0.p.wpn = k; g0.p.ammo = A0[k] || WPN_AMMO[k] || 6; g0.p.holstered = false; };
     ["pub", "tavern"].forEach((k) => { BIZ_MENU[k] = BIZ_MENU.bar; });
     ["pizza", "chicken", "soul", "taqueria", "noodle", "italian"].forEach((k) => { BIZ_MENU[k] = BIZ_MENU.diner; });
