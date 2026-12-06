@@ -22298,6 +22298,7 @@ const RUNNER_API = (function () {
     if (!q || q.dead || isProtected(q) || mates.includes(q)) return;   // the partner and mission people are spared
     if (houseThugs && houseThugs.includes(q)) { thugDown(q); return; }
     q.dead = true; q.dying = HUNT.dyingT; deathFx(q.x, q.y, kind || 'energy');
+    if (PEOPLE && PEOPLE.includes(q)) q.bailT = 999;   // a civilian down stays down: drawn fallen
   }
   function stunFoe(q, sec) { q.stunT = Math.max(q.stunT || 0, sec); killHit(q, LAST_SHOT_KIND); }   // every weapon hit damages
   function fireSpecial(id) {
@@ -57807,7 +57808,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
           if (off > 46) continue;
           m.hp -= 14 * lionHit; m.stunT = Math.max(m.stunT || 0, 0.9);
           if (m.hp < 0) m.hp = 0;
-          if (m.hp <= 0 && g.peds && g.peds.includes(m)) { if (!m.dead) { m.dead = true; m.vx = m.vy = 0; g.lost = (g.lost || 0) + 1; } cityDeathFx(m.x, m.y, m); }   // a civilian down by hand: the same death
+          if (m.hp <= 0 && g.peds && g.peds.includes(m)) { if (!m.dead) { m.dead = true; m.bailT = 999; m.vx = m.vy = 0; g.lost = (g.lost || 0) + 1; } cityDeathFx(m.x, m.y, m); }   // a civilian down by hand: the same death
         }
         return;
       }
@@ -61249,7 +61250,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
               gone = true;
               g.pickupFlash = { nm: pd.hp <= 0 ? 'DOWN' : 'OUCH', t: 0.8 };   // you hit them: say so
               pd.mode = "panic"; pd.timer = 4; pd.fx = b.vx; pd.fy = b.vy;
-              if (pd.hp <= 0 && !pd.dead) { pd.dead = true; pd.vx = pd.vy = 0; cityDeathFx(pd.x, pd.y, pd); g.lost = (g.lost || 0) + 1; witnessed(pd.x, pd.y, 2, true); }   // a civilian down: blood, and the body breaks up
+              if (pd.hp <= 0 && !pd.dead) { pd.dead = true; pd.bailT = 999; pd.vx = pd.vy = 0; cityDeathFx(pd.x, pd.y, pd); g.lost = (g.lost || 0) + 1; witnessed(pd.x, pd.y, 2, true); }   // a civilian down: blood, and the body breaks up
               break;
             }
           }
@@ -61266,7 +61267,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
               gone = true;
               pd.mode = "panic"; pd.timer = 4; pd.fx = b.vx; pd.fy = b.vy;
               g.pickupFlash = { nm: pd.hp <= 0 ? "DOWN" : "OUCH", t: 0.8 };
-              if (pd.hp <= 0 && !pd.dead) { pd.dead = true; pd.vx = pd.vy = 0; g.lost = (g.lost || 0) + 1; witnessed(pd.x, pd.y, 2, true); }
+              if (pd.hp <= 0 && !pd.dead) { pd.dead = true; pd.bailT = 999; pd.vx = pd.vy = 0; g.lost = (g.lost || 0) + 1; witnessed(pd.x, pd.y, 2, true); }
               break;
             }
           }
