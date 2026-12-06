@@ -19207,6 +19207,7 @@ const RUNNER_API = (function () {
   function canAlert(x, y) {
     if (alertOn || !canUp()) return;   // LAYER 741: no hunters by day, or before the partner is found
     if (!(window.LION_GUN && window.LION_GUN.isNight && window.LION_GUN.isNight())) return;   // the C.A.N. wanted countdown only sends hunters at night
+    if (Math.random() > 0.25) return;   // hunters are rare: about one lock-on in four sends them
     alertOn = true; hunters = []; const arts = huntArts();
     for (let k = 0; k < HUNT.n; k++) {
       const a = (k / HUNT.n) * Math.PI * 2 + rnd(-0.4, 0.4);
@@ -57784,6 +57785,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
           if (off > 46) continue;
           m.hp -= 14 * lionHit; m.stunT = Math.max(m.stunT || 0, 0.9);
           if (m.hp < 0) m.hp = 0;
+          if (m.hp <= 0 && g.peds && g.peds.includes(m)) { if (!m.dead) { m.dead = true; m.vx = m.vy = 0; g.lost = (g.lost || 0) + 1; } cityDeathFx(m.x, m.y, m); }   // a civilian down by hand: the same death
         }
         return;
       }
@@ -70209,6 +70211,7 @@ const EV_TOPIC = { glass: "there", bottle: "there", lock: "there", toolmarks: "t
        ability walks. Written once here so wire, sonic and the jam all agree on who counts. */
     function hostilesNear(x, y, r) {
       const out = [];
+      for (const pd of (g.peds || [])) if (!pd.dead && Number.isFinite(pd.x) && Math.hypot(pd.x - x, pd.y - y) < r) { if (pd.hp == null) pd.hp = 3; out.push(pd); }   // civilians too
       for (const cr of (g.crews || []))
         for (const m of (cr.members || []))
           if (m && m.hp > 0 && Number.isFinite(m.x) && Math.hypot(m.x - x, m.y - y) < r) out.push(m);
