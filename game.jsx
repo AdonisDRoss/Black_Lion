@@ -22288,13 +22288,18 @@ const RUNNER_API = (function () {
     return { dmg: m === "oc" ? 1.3 : 1, stun: m === "oc" ? 1.3 : 1, range: m === "lens" ? 1.25 : 1, heat: m === "oc" ? 1.5 : 1, decay: m === "cool" ? 2 : 1, cool: m === "cool" ? 0.8 : 1 }; }
   const SFX = [], HEAT = { v: 0, locked: 0, last: 0, t: 0 };
   const GAUNT = { until: 0 }, NET_TRAPS = [];   // the gauntlet's punch; nets that have landed (shock for 10 seconds)
-  function foesIn(x, y, r) { return [...hunters, ...(houseThugs || [])].filter((q) => q && !q.dead && Math.hypot(q.x - x, q.y - y) < r); }
+  function foesIn(x, y, r) { return [...hunters, ...(houseThugs || []), ...(PEOPLE || [])].filter((q) => q && !q.dead && Math.hypot(q.x - x, q.y - y) < r); }
   function foeOnRay(x, y, dx, dy, range, slack) {   // the nearest foe within a thin line from (x,y) along (dx,dy)
     let best = null, bt = range;
-    for (const q of [...hunters, ...(houseThugs || [])]) { if (!q || q.dead) continue; const ax = q.x - x, ay = q.y - y, t = ax * dx + ay * dy; if (t < 0 || t > bt) continue; if (Math.abs(ax * dy - ay * dx) < slack) { best = q; bt = t; } }
+    for (const q of [...hunters, ...(houseThugs || []), ...(PEOPLE || [])]) { if (!q || q.dead) continue; const ax = q.x - x, ay = q.y - y, t = ax * dx + ay * dy; if (t < 0 || t > bt) continue; if (Math.abs(ax * dy - ay * dx) < slack) { best = q; bt = t; } }
     return best;
   }
-  function stunFoe(q, sec) { q.stunT = Math.max(q.stunT || 0, sec); }
+  function killHit(q, kind) {
+    if (!q || q.dead || isProtected(q) || mates.includes(q)) return;   // the partner and mission people are spared
+    if (houseThugs && houseThugs.includes(q)) { thugDown(q); return; }
+    q.dead = true; q.dying = HUNT.dyingT; deathFx(q.x, q.y, kind || 'energy');
+  }
+  function stunFoe(q, sec) { q.stunT = Math.max(q.stunT || 0, sec); killHit(q, LAST_SHOT_KIND); }   // every weapon hit damages
   function fireSpecial(id) {
     const W = SPECIAL[id]; if (!W) return false;
     const now = performance.now(), a = walker.heading || 0, dx = Math.cos(a), dy = Math.sin(a), px = walker.x, py = walker.y;
@@ -22342,6 +22347,20 @@ const RUNNER_API = (function () {
   }
   const FX_IMG = {};
   function fxImg(name) { if (!FX_IMG[name]) { const im = new Image(); im.src = "assets/runner/fx/" + name + ".png"; FX_IMG[name] = im; } return FX_IMG[name]; }
+  /* BULLETS: a classic gun's round, drawn as a yellow streak with a muzzle flash (not a beam). */
+  const BULLETS = [];
+  function bulletFx(x0, y0, x1, y1) { BULLETS.push({ x0, y0, x1, y1, t0: performance.now(), life: 140 }); }
+  function drawBullets() {
+    const now = performance.now();
+    for (let i = BULLETS.length - 1; i >= 0; i--) {
+      const b = BULLETS[i], t = (now - b.t0) / b.life;
+      if (t > 1) { BULLETS.splice(i, 1); continue; }
+      ctx.save(); ctx.globalAlpha = 1 - t; ctx.strokeStyle = "rgba(255,226,120,1)"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(b.x0, b.y0); ctx.lineTo(b.x0 + (b.x1 - b.x0) * Math.min(1, t * 2), b.y0 + (b.y1 - b.y0) * Math.min(1, t * 2)); ctx.stroke();
+      if (t < 0.3) { ctx.fillStyle = "rgba(255,240,180,0.9)"; ctx.beginPath(); ctx.arc(b.x0, b.y0, 4 * (1 - t / 0.3) + 1, 0, Math.PI * 2); ctx.fill(); }
+      ctx.restore();
+    }
+  }
   /* SMOKE: energy hits leave a little black smoke, not blood. */
   const SMOKE = [];
   function smokeFx(x, y) { for (let i = 0; i < 5; i++) SMOKE.push({ x: x + (Math.random() - 0.5) * 8, y: y + (Math.random() - 0.5) * 6, vx: (Math.random() - 0.5) * 10, vy: -8 - Math.random() * 10, r: 3 + Math.random() * 4, t0: performance.now() }); }
@@ -22385,6 +22404,7 @@ const RUNNER_API = (function () {
     const now = performance.now();
     drawDeathFx();
     drawSmoke();
+    drawBullets();
     for (let i = NET_TRAPS.length - 1; i >= 0; i--) {
       const tr = NET_TRAPS[i]; if (tr.until < now) { NET_TRAPS.splice(i, 1); continue; }
       if (now >= tr.nextTick) { tr.nextTick = now + 1000; for (const q of foesIn(tr.x, tr.y, tr.r)) { q.hp = (q.hp == null ? 100 : q.hp) - 2; stunFoe(q, 1.2); } }
@@ -22432,14 +22452,16 @@ const RUNNER_API = (function () {
      everything in a cone in front. Each shot spends a round, and the hunters are stunned by it. */
   const BAL = { last: 0 };
   const BAL_RANGE = { pistol_compact: 240, pistol_large: 240, pistol_auto: 240, beretta: 240, pistol_saw: 200, pistol_sd: 240, revolver: 250, revolver_snub: 220, revolver_long: 280, shotgun_short: 150, shotgun_long: 190, smg_uzi: 260, smg_hk: 260, mac10: 260, rifle_auto: 420, rifle_bolt: 460 };
+  // a round that hits: a thug goes down, a hunter is killed by the bullet (blood and break-up)
+  function ballisticHit(q) { if (!q || q.dead) return; killHit(q, 'ballistic'); say('SHOT DOWN.', 1.5); }
   function fireBallistic(k) {
     DBG.last = "ballistic " + k;
     const now = performance.now(); if (now - BAL.last < 260) return true; BAL.last = now;
     if (!(window.LION_GUN && window.LION_GUN.spend && window.LION_GUN.spend())) { const ok = window.LION_GUN && window.LION_GUN.reload && window.LION_GUN.reload(k); say(ok ? "RELOADED" : "EMPTY", 2); return true; }   // empty: the fire button reloads
     const a = walker.heading || 0, dx = Math.cos(a), dy = Math.sin(a), px = walker.x, py = walker.y, range = BAL_RANGE[k] || 240;
-    if (/shotgun/.test(k)) { for (const q of foesIn(px, py, range)) { if (Math.cos(Math.atan2(q.y - py, q.x - px) - a) > 0.86) stunFoe(q, HUNT.stun); } }
-    else { const h = foeOnRay(px, py, dx, dy, range, 14); if (h) stunFoe(h, HUNT.stun); }
-    SFX.push({ k: "rifle", x0: heldTip(px, py).x, y0: heldTip(px, py).y, x1: px + dx * range, y1: py + dy * range, until: now + 160, life: 160 });
+    if (/shotgun/.test(k)) { for (const q of foesIn(px, py, range)) { if (Math.cos(Math.atan2(q.y - py, q.x - px) - a) > 0.86) ballisticHit(q); } }
+    else { const h = foeOnRay(px, py, dx, dy, range, 14); if (h) ballisticHit(h); }
+    const tp = heldTip(px, py); bulletFx(tp.x, tp.y, px + dx * range, py + dy * range);
     return true;
   }
   function fire(fromPunch) {
@@ -22479,7 +22501,7 @@ const RUNNER_API = (function () {
       ex = ox + dx * bt; ey = oy + dy * bt;
       if (houseThugs && houseThugs.includes(hit)) thugDown(hit);   // LAYER 748: the pistol puts a house thug down either way
       else if (mates.includes(hit)) mateHit(hit);   // LAYER 679: a teammate is stunned, not killed
-      else if (!hunters.includes(hit)) { if (kill) harmHit(hit); else { hit.stunT = stunSec; say('STUNNED FOR ' + stunSec + ' SECONDS.', 2); } }   // LAYER 683: a civilian, gang member or cop; LAYER 703: HARM hurts them
+      else if (!hunters.includes(hit)) { if (kill) killHit(hit, 'energy'); else { hit.stunT = stunSec; say('STUNNED FOR ' + stunSec + ' SECONDS.', 2); } }   // LAYER 683: a civilian, gang member or cop; LAYER 703: HARM hurts them
       else if (kill) { rlog('hunter_down', { who: hit.name, zone: rZoneAt(hit.x, hit.y) }); hit.dead = true; hit.dying = HUNT.dyingT; (LAST_SHOT_KIND === 'energy' ? smokeFx(hit.x, hit.y) : puff(hit.x, hit.y, 'medium')); deathFx(hit.x, hit.y, LAST_SHOT_KIND); neutralize(hit); say('HUNTER DOWN.', 2); }
       else { rlog('hunter_stun', { who: hit.name, zone: rZoneAt(hit.x, hit.y) }); hit.stunT = stunSec; neutralize(hit); say('STUNNED FOR ' + stunSec + ' SECONDS.', 2); }
     }
@@ -22514,7 +22536,7 @@ const RUNNER_API = (function () {
       ex = ox + dx * bt; ey = oy + dy * bt;
       if (houseThugs && houseThugs.includes(hit)) thugDown(hit);   // LAYER 748: the pistol puts a house thug down either way
       else if (mates.includes(hit)) mateHit(hit);   // LAYER 679: a teammate is stunned, not killed
-      else if (!hunters.includes(hit)) { if (kill) harmHit(hit); else { hit.stunT = stunSec; say('STUNNED FOR ' + stunSec + ' SECONDS.', 2); } }   // LAYER 683: a civilian, gang member or cop; LAYER 703: HARM hurts them
+      else if (!hunters.includes(hit)) { if (kill) killHit(hit, 'energy'); else { hit.stunT = stunSec; say('STUNNED FOR ' + stunSec + ' SECONDS.', 2); } }   // LAYER 683: a civilian, gang member or cop; LAYER 703: HARM hurts them
       else if (kill) { rlog('hunter_down', { who: hit.name, zone: rZoneAt(hit.x, hit.y) }); hit.dead = true; hit.dying = HUNT.dyingT; (LAST_SHOT_KIND === 'energy' ? smokeFx(hit.x, hit.y) : puff(hit.x, hit.y, 'medium')); deathFx(hit.x, hit.y, LAST_SHOT_KIND); neutralize(hit); say('HUNTER DOWN.', 2); }
       else { rlog('hunter_stun', { who: hit.name, zone: rZoneAt(hit.x, hit.y) }); hit.stunT = stunSec; neutralize(hit); say('STUNNED FOR ' + stunSec + ' SECONDS.', 2); }
     }
